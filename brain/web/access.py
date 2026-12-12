@@ -23,7 +23,7 @@ from brain.core.config import Config
 from brain.i18n import t
 
 ITERATIONS = 200_000
-MIN_PASSWORD = 8
+MIN_PASSWORD = 12
 SESSION_DURATION = 30 * 24 * 3600
 COOKIE_NAME = "brain_session"
 
@@ -92,18 +92,22 @@ class Access:
                 "iterations": ITERATIONS,
                 # Changing the password invalidates every open session.
                 "secret": secrets.token_hex(32),
+                "failed_attempts": 0,
+                "blocked_until": 0,
             }
         )
         self._save(data)
 
     def verify_password(self, key: str) -> bool:
+        data = self._read()
+
         with self._lock:
+            self._blocked_until = float(data.get("blocked_until", 0) or 0)
+
             if time.time() < self._blocked_until:
                 return False
 
-        data = self._read()
-
-        if not self.configured():
+        if not (data.get("hash") and data.get("salt") and data.get("secret")):
             return False
 
         try:
@@ -114,19 +118,31 @@ class Access:
         correct = hmac.compare_digest(expected, data["hash"])
 
         with self._lock:
+            # Persist the rate-limit state so restarting BRAIN cannot reset it.
+            data = self._read()
+
             if correct:
                 self._failures = 0
+                self._blocked_until = 0
             else:
-                self._failures += 1
+                self._failures = int(data.get("failed_attempts", 0) or 0) + 1
+                self._blocked_until = 0
 
                 if self._failures >= MAX_FAILURES:
                     self._blocked_until = time.time() + LOCK_SECONDS
                     self._failures = 0
 
+            data["failed_attempts"] = self._failures
+            data["blocked_until"] = self._blocked_until
+            self._save(data)
+
         return correct
 
     def lock_seconds(self) -> int:
+        data = self._read()
+
         with self._lock:
+            self._blocked_until = float(data.get("blocked_until", 0) or 0)
             return max(0, int(self._blocked_until - time.time()))
 
     # ----------------------------------------------------------
