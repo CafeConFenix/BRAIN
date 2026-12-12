@@ -12,7 +12,7 @@ BRAIN lives on your home computer. To open it from your phone (on the couch or w
 1. **Install Tailscale** on the home computer and on your phone: <https://tailscale.com/download>. Sign in to both with the **same account**.
 2. In the Tailscale admin panel (<https://login.tailscale.com/admin/dns>) turn on **HTTPS Certificates**. It's a toggle; you only need it the first time.
 3. On the home computer, double-click **`CONFIGURAR_ACCESO.bat`**:
-   * Type a password of **8 characters or more** (it's hidden as you type).
+   * Type a password of **12 characters or more** (it's hidden as you type).
    * BRAIN publishes its private address and shows it to you, for example `https://my-pc.tail1234.ts.net`.
    * (You can also set or change the password from BRAIN → gear icon → *Access from phone or another PC*, but that button does not turn on Tailscale: use the `.bat` for that.)
 4. On your **phone**, with Tailscale turned on, open that address in the browser and sign in with the password.
