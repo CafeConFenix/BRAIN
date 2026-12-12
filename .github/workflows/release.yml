@@ -1,0 +1,74 @@
+name: Build and publish BRAIN release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version (must match brain/core/config.py)"
+        required: true
+        default: "2.1.0"
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    name: Windows tests
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run test suite
+        run: python -m unittest discover -s tests -t .
+
+  build-and-release:
+    name: Build installer and publish GitHub Release
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Validate requested version
+        shell: pwsh
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          $config = Get-Content "brain\core\config.py" -Raw
+          if ($config -notmatch 'VERSION\s*=\s*"([^"]+)"') { throw "Could not read BRAIN version." }
+          if ($Matches[1] -ne $env:RELEASE_VERSION) {
+            throw "Requested version $env:RELEASE_VERSION does not match source version $($Matches[1])."
+          }
+      - name: Build Windows installer
+        shell: pwsh
+        run: .\instalador\crear_setup.ps1
+      - name: Verify installer and create SHA-256 checksum
+        shell: pwsh
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          $installer = "instalbrain ($env:RELEASE_VERSION).exe"
+          if (-not (Test-Path $installer)) { throw "Installer not found: $installer" }
+          $file = Get-Item $installer
+          if ($file.Length -lt 1MB) { throw "Installer is unexpectedly small ($($file.Length) bytes)." }
+          $hash = (Get-FileHash $installer -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $installer" | Set-Content "SHA256SUMS.txt" -Encoding ASCII
+          Write-Host "Installer: $installer ($($file.Length) bytes)"
+          Write-Host "SHA256: $hash"
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ inputs.version }}
+          target_commitish: ${{ github.sha }}
+          name: BRAIN v${{ inputs.version }}
+          body_path: .github/releases/v2.1.0.md
+          draft: false
+          prerelease: false
+          make_latest: true
+          files: |
+            instalbrain (${{ inputs.version }}).exe
+            SHA256SUMS.txt
