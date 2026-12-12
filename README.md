@@ -8,7 +8,7 @@
 
 [![Version](https://img.shields.io/badge/version-2.1.0-5CC8C0?style=for-the-badge)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-MIT-F6BE55?style=for-the-badge)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-442%20passing-2EA043?style=for-the-badge)](tests)
+[![Tests](https://img.shields.io/badge/tests-432%20passed%2C%2010%20skipped-2EA043?style=for-the-badge)](tests)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-0F1722?style=for-the-badge)](#-one-click-install-on-windows)
 [![Python](https://img.shields.io/badge/python-3.9%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![Core dependencies](https://img.shields.io/badge/pip%20dependencies-0-success?style=for-the-badge)](#-requirements--modules)
@@ -54,7 +54,7 @@ BRAIN is a real desktop app: its own window, a tray icon, notifications with you
 
 ### 🧠 Local AI with Ollama
 - **Hardware-aware model choice**: measures RAM, NVIDIA VRAM and disk, then pulls the best model that fits.
-- Native **tool calling** (70 tools) with a JSON-in-text fallback for models without it; the model chains several tools in one answer.
+- Native **tool calling** (105 tools) with a JSON-in-text fallback for models without it; the model chains several tools in one answer.
 - Only the tools relevant to the topic are sent on each turn, so a 16k context does not drown in schemas.
 - **Parallel conversations** (e.g. one just for recipes), vision model support (read a scale screenshot and store the numbers), local BM25 search over your own manuals and notes.
 
@@ -88,7 +88,7 @@ BRAIN is a real desktop app: its own window, a tray icon, notifications with you
 | Capability | Needs | Works with Python stdlib only? |
 | --- | :---: | :---: |
 | Web UI, desktop window logic, tray, installer scripts | Python 3.9+ | ✅ |
-| Pantry · shopping list · calendar · memory · weight tracking | Python 3.9+ | ✅ (use the 70 tools from the console or the UI panels) |
+| Pantry · shopping list · calendar · memory · weight tracking | Python 3.9+ | ✅ (use the 105 tools from the console or the UI panels) |
 | Backups & restore, SQLite storage, scheduler, reminders, sound notifications | Python 3.9+ | ✅ |
 | Document search (BM25 over your `.txt`/`.md`/`.json`) | Python 3.9+ | ✅ |
 | Password-protected remote access | Python 3.9+ | ✅ (HTTPS path needs Tailscale, below) |
@@ -110,6 +110,8 @@ Hardware: any PC that can run a 4B model works (8 GB RAM); a 12 GB+ NVIDIA GPU u
 ## 🚀 One-click install on Windows
 
 No terminal, no `pip`, no config files.
+
+**Release status:** the source tree is version 2.1.0, but the latest published binary release is older. Until a 2.1.0 installer has been built and tested on Windows, download the current source ZIP and use `INSTALAR.bat`; do not use the older release executable as a 2.1.0 installer.
 
 1. **Download** the repo as ZIP and extract it (don't run from inside the ZIP).
 2. **Double-click `INSTALAR.bat`.** It installs Python and Ollama if missing, measures your PC, downloads the best model that fits and creates the **BRAIN** icon on your desktop and Start menu (with the logo), set to start with Windows.
@@ -191,7 +193,7 @@ BRAIN itself only listens on `127.0.0.1`. Tailscale publishes it inside your pri
 
 ---
 
-## 🧰 What the assistant can do (70 tools)
+## 🧰 What the assistant can do (105 tools)
 
 | Area | Examples |
 | --- | --- |
@@ -219,14 +221,14 @@ BRAIN/
 │   ├── core/                   # Brain, config, SQLite (database.py), scheduler, notifier, hardware
 │   ├── ai/                     # Ollama client, tool-calling loop, vision, tool filtering
 │   ├── modules/                # pantry, shopping, energy, domotics, alerts, backups, documents...
-│   ├── tools/builtin/          # the 70 tools exposed to the model
+│   ├── tools/builtin/          # the 105 tools exposed to the model
 │   ├── integrations/           # Home Assistant REST client
 │   ├── voice/                  # conversations + local Whisper (windowed-sinc resampling)
 │   ├── web/                    # http.server UI + password/session layer + PWA
 │   └── escritorio/             # app window, tray icon, autostart, single instance, Tailscale wizard
 ├── instalador/                 # Inno Setup wizard script and its builder
 ├── scripts/instalar.ps1        # Python + Ollama + model setup
-├── tests/                      # 297 tests, no Ollama or Home Assistant needed
+├── tests/                      # 442 tests executed (432 passed, 10 skipped), no Ollama or Home Assistant needed
 └── datos/                      # your data (never committed): SQLite, JSON, sounds, backups
 ```
 
@@ -260,7 +262,7 @@ All optional, via environment variables:
 
 - Everything runs on your machine. No telemetry, no cloud calls (except downloading Ollama models, Whisper models and Python packages when you ask for them).
 - BRAIN never operates locks, garage doors or alarms, whatever the model says.
-- **Tested vs. unverified:** the 393 tests cover the logic, the server, the auth layer, the scheduler and the install scripts' structure. The Windows-only shell pieces — tray icon, toast notifications, the Edge app window, the installer `.exe` build and Whisper on real audio — were written to Microsoft's documented behaviour but could not be exercised on a real Windows machine in CI. Bug reports from Windows users are very welcome.
+- **Tested vs. unverified:** the latest CI run executed 442 tests: 432 passed and 10 were skipped. CI passed on Ubuntu and Windows. This automated coverage is not a substitute for a real Windows installer and desktop smoke test. The Windows-only shell pieces — tray icon, toast notifications, the Edge app window, the installer `.exe` build and Whisper on real audio — were written to Microsoft's documented behaviour but could not be exercised on a real Windows machine in CI. Bug reports from Windows users are very welcome.
 
 ---
 
