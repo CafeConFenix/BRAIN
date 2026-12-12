@@ -69,7 +69,9 @@ class TestAccess(CaseBrain):
             self.access.verify_password("mal")
 
         self.assertGreater(self.access.lock_seconds(), 0)
-        self.assertFalse(self.access.verify_password("una-clave-larga"))
+        restarted = Access(Path(Config.DATA) / "access.json")
+        self.assertGreater(restarted.lock_seconds(), 0)
+        self.assertFalse(restarted.verify_password("una-clave-larga"))
 
     def test_hosts(self):
         self.assertTrue(self.access.is_local("127.0.0.1:8765", 8765))
