@@ -23,7 +23,7 @@ All relevant BRAIN changes are documented in this file.
 
 ### Verified
 
-442 tests passing; clean language scan; CI green on Ubuntu and Windows (Python 3.10 and 3.12).
+CI run: 442 tests executed, 432 passed and 10 skipped; language scan clean; Ubuntu and Windows jobs passed on Python 3.10 and 3.12.
 
 ---
 
