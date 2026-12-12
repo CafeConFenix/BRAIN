@@ -12,7 +12,7 @@ BRAIN vive en tu ordenador de casa. Para entrar desde el móvil (en el sofá o h
 1. **Instala Tailscale** en el ordenador de casa y en el móvil: <https://tailscale.com/download>. Entra en los dos con la **misma cuenta**.
 2. En el panel de Tailscale (<https://login.tailscale.com/admin/dns>) activa **HTTPS Certificates**. Es un interruptor; solo hace falta la primera vez.
 3. En el ordenador de casa, haz doble clic en **`CONFIGURAR_ACCESO.bat`**:
-   * Escribe una contraseña de **8 caracteres o más** (no se ve mientras la escribes).
+   * Escribe una contraseña de **12 caracteres o más** (no se ve mientras la escribes).
    * BRAIN publica su dirección privada y te la muestra, por ejemplo `https://mi-pc.tail1234.ts.net`.
    * (También puedes poner o cambiar la contraseña en BRAIN → engranaje → *Acceso desde el móvil u otro PC*, pero ese botón no activa Tailscale: para eso usa el `.bat`.)
 4. En el **móvil**, con Tailscale activado, abre esa dirección en el navegador y entra con la contraseña.
