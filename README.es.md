@@ -2,7 +2,7 @@
 
 **Asistente privado de inteligencia artificial local para tu hogar.** Gestiona despensa, compras, recetas, energía solar, agenda y domótica desde tu propio ordenador con Ollama.
 
-[Documentación principal en inglés](README.md) · [Registro de cambios](CHANGELOG.md) · [Acceso remoto](REMOTE_ACCESS.md) · [Guía de domótica](SMART_HOME_GUIDE.md)
+[Documentación principal en inglés](README.md) · [Registro de cambios](CHANGELOG.md) · [Acceso remoto](docs/es/REMOTE_ACCESS.md) · [Guía de domótica](docs/es/SMART_HOME_GUIDE.md)
 
 ## Qué ofrece
 
@@ -82,13 +82,13 @@ python -m unittest discover -s tests -t .
 - Las sesiones están firmadas y caducan.
 - No se permite controlar cerraduras, puertas de garaje ni alarmas.
 
-Consulta [REMOTE_ACCESS.md](REMOTE_ACCESS.md) antes de habilitar el acceso remoto.
+Consulta la [guía de acceso remoto en español](docs/es/REMOTE_ACCESS.md) antes de habilitar el acceso remoto.
 
 ## Documentación y soporte
 
-- [Guía de Windows](WINDOWS_GUIDE.md)
-- [Acceso remoto](REMOTE_ACCESS.md)
-- [Guía de domótica](SMART_HOME_GUIDE.md)
+- [Guía de Windows](docs/es/WINDOWS_GUIDE.md)
+- [Acceso remoto](docs/es/REMOTE_ACCESS.md)
+- [Guía de domótica](docs/es/SMART_HOME_GUIDE.md)
 - [Registro de cambios](CHANGELOG.md)
 - [Issues](https://github.com/CafeConFenix/BRAIN/issues)
 - [Pull Requests](https://github.com/CafeConFenix/BRAIN/pulls)
