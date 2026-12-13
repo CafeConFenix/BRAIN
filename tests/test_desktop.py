@@ -45,7 +45,9 @@ class TestAccess(CaseBrain):
         self.access.set_password("una-clave-larga")
         cookie = self.access.create_session()
         self.assertTrue(self.access.valid_session(cookie))
-        self.assertFalse(self.access.valid_session(cookie[:-2] + "00"))
+        body, signature = cookie.rsplit(".", 1)
+        changed = ("0" if signature[0] != "0" else "1") + signature[1:]
+        self.assertFalse(self.access.valid_session(f"{body}.{changed}"))
         self.assertFalse(self.access.valid_session("basura"))
         self.assertFalse(self.access.valid_session(None))
 
