@@ -111,7 +111,7 @@ Hardware: any PC that can run a 4B model works (8 GB RAM); a 12 GB+ NVIDIA GPU u
 
 No terminal, no `pip`, no config files.
 
-**Release status:** the source tree is version 2.1.0, but the latest published binary release is older. Until a 2.1.0 installer has been built and tested on Windows, download the current source ZIP and use `INSTALAR.bat`; do not use the older release executable as a 2.1.0 installer.
+**Release status:** the [v2.1.0 Windows installer is now available in GitHub Releases](https://github.com/CafeConFenix/BRAIN/releases/tag/v2.1.0). CI successfully built and published it and passed the automated test suite. It has not yet been manually smoke-tested on a separate Windows PC. If you prefer to install from source, download the repository ZIP, extract it and run `INSTALAR.bat`.
 
 1. **Download** the repo as ZIP and extract it (don't run from inside the ZIP).
 2. **Double-click `INSTALAR.bat`.** It installs Python and Ollama if missing, measures your PC, downloads the best model that fits and creates the **BRAIN** icon on your desktop and Start menu (with the logo), set to start with Windows.
