@@ -24,7 +24,7 @@ BRAIN no controla cerraduras, puertas de garaje ni alarmas.
 
 También puedes ejecutar CREAR_SETUP.bat para construir un instalador gráfico. Esa compilación debe hacerse en Windows con Inno Setup instalado.
 
-**Importante sobre las versiones:** el código fuente actual declara la versión 2.1.0, pero la última Release binaria publicada es anterior. Hasta que exista un instalador 2.1.0 construido y probado en Windows, utiliza el ZIP del código fuente y el script INSTALAR.bat. No instales el ejecutable antiguo creyendo que corresponde a la versión 2.1.0.
+**Versión actual:** ya está disponible el [instalador de Windows BRAIN v2.1.0 en GitHub Releases](https://github.com/CafeConFenix/BRAIN/releases/tag/v2.1.0). CI ha compilado y publicado el ejecutable y ha superado la suite automatizada de pruebas. Aún no se ha realizado una prueba manual del instalador en un PC Windows independiente. Si prefieres instalar desde el código fuente, descarga el ZIP del repositorio, descomprímelo y ejecuta `INSTALAR.bat`.
 
 ## Linux y macOS
 
