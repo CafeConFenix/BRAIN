@@ -9,13 +9,12 @@ on:
         default: "2.1.0"
         type: string
 
-permissions:
-  contents: write
-
 jobs:
   test:
     name: Windows tests
     runs-on: windows-latest
+    permissions:
+      contents: read
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -30,6 +29,8 @@ jobs:
     name: Build installer and publish GitHub Release
     needs: test
     runs-on: windows-latest
+    permissions:
+      contents: write
     steps:
       - name: Check out source
         uses: actions/checkout@v4
