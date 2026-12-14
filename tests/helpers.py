@@ -7,6 +7,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from brain.core.config import Config
+from brain.web.server import create_handler
 
 
 class FakeOllama:
@@ -296,3 +297,23 @@ def energy_sensors():
         "sensor.bateria_nivel": {"state": "64", "attributes": {"friendly_name": "Batería nivel", "unit_of_measurement": "%", "device_class": "battery"}},
         "sensor.movil_bateria": {"state": "40", "attributes": {"friendly_name": "Móvil batería", "unit_of_measurement": "%", "device_class": "battery"}},
     }
+
+
+class WebServerMixin:
+    """Start and stop the BRAIN HTTP server for web API tests."""
+
+    def setUp(self):
+        super().setUp()
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), create_handler(self.brain))
+        self.server.daemon_threads = True
+        self.port = self.server.server_address[1]
+        self.server_thread = threading.Thread(
+            target=lambda: self.server.serve_forever(poll_interval=0.02),
+            daemon=True,
+        )
+        self.server_thread.start()
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        super().tearDown()
