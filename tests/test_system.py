@@ -1,12 +1,10 @@
 import http.client
 import json
 import sqlite3
-import threading
 import time
 import unittest
 import zipfile
 from contextlib import closing
-from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 from brain.core.config import Config
@@ -15,7 +13,7 @@ from brain.core.scheduler import Scheduler, HomeAssistantPoller, register_defaul
 from brain.integrations.home_assistant import save_config
 from brain.modules.system import BackupError
 from brain.web.server import create_handler
-from tests.helpers import CaseBrain, FakeHomeAssistant, call, energy_sensors
+from tests.helpers import CaseBrain, FakeHomeAssistant, WebServerMixin, call, energy_sensors
 
 
 class TestBaseDeDatos(CaseBrain):
@@ -316,85 +314,6 @@ class TestBackups(CaseBrain):
 
 
 class TestDocuments(CaseBrain):
-    def setUp(self):
-        super().setUp()
-
-        folder = Config.DATA / "documents"
-        folder.mkdir(parents=True)
-        (folder / "washer_manual.md").write_text(
-            "# Washer\n\nFor the wool program press button 3 for two seconds.\n\n## Filter\n\nClean the filter every month.\n",
-            encoding="utf-8",
-        )
-        (folder / "boiler.txt").write_text("The boiler is purged by opening the red valve. Ideal pressure 1.5 bar.", encoding="cp1252")
-        (folder / "wifi.json").write_text(json.dumps({"router": {"key": "abc123", "place": "living room"}}), encoding="utf-8")
-        (folder / "ignored.pdf").write_bytes(b"%PDF")
-
-    def test_searches_with_bm25(self):
-        r = self.brain.tools.execute("search_documents", {"query": "how do I clean the washer filter?"})
-
-        self.assertEqual(r["results"][0]["document"], "washer_manual.md")
-        self.assertIn("filter", r["results"][0]["text"].lower())
-
-        r = self.brain.tools.execute("search_documents", {"query": "router key"})
-        self.assertEqual(r["results"][0]["document"], "wifi.json")
-
-        r = self.brain.tools.execute("search_documents", {"query": "purge boiler pressure"})
-        self.assertEqual(r["results"][0]["document"], "boiler.txt")
-
-    def test_no_results_and_empty_query(self):
-        e = self.brain.tools.execute
-
-        self.assertIn("I found nothing", e("search_documents", {"query": "nuclear submarine"})["message"])
-        self.assertIn("error", e("search_documents", {"query": "of the a"}))
-
-    def test_reads_list_and_page(self):
-        e = self.brain.tools.execute
-
-        names = [d["name"] for d in e("read_document")["documents"]]
-        self.assertEqual(names, ["boiler.txt", "washer_manual.md", "wifi.json"])  # no .pdf
-
-        r = e("read_document", {"name": "boiler"})
-        self.assertIn("red valve", r["text"])  # cp1252 decoded fine
-
-        longer = Config.DATA / "documents" / "long.txt"
-        longer.write_text("word " * 2000, encoding="utf-8")
-        page = e("read_document", {"name": "long.txt"})
-        self.assertIn("next_from", page)
-        self.assertEqual(e("read_document", {"name": "long", "since": page["next_from"]})["since"], page["next_from"])
-
-    def test_cannot_leave_the_folder(self):
-        self.assertIn("error", self.brain.tools.execute("read_document", {"name": "../data/health"}))
-
-    def test_the_index_updates_itself(self):
-        e = self.brain.tools.execute
-        self.assertIn("message", e("search_documents", {"query": "thermostat"}))
-
-        (Config.DATA / "documents" / "thermostat.md").write_text("The thermostat is set with the dial.", encoding="utf-8")
-
-        self.assertEqual(e("search_documents", {"query": "thermostat"})["results"][0]["document"], "thermostat.md")
-
-    def test_without_a_documents_folder(self):
-        import shutil
-
-        shutil.rmtree(Config.DATA / "documents")
-
-        self.assertIn("There are no documents", self.brain.tools.execute("search_documents", {"query": "something"})["message"])
-
-
-class TestWebSystem(CaseBrain):
-    def setUp(self):
-        super().setUp()
-
-        self.server = ThreadingHTTPServer(("127.0.0.1", 0), create_handler(self.brain))
-        self.server.daemon_threads = True
-        self.port = self.server.server_address[1]
-        threading.Thread(target=lambda: self.server.serve_forever(poll_interval=0.02), daemon=True).start()
-
-    def tearDown(self):
-        self.server.shutdown()
-        self.server.server_close()
-        super().tearDown()
-
     def ask(self, method, path, body=None):
         con = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
         headers = {"Content-Type": "application/json", "Host": f"127.0.0.1:{self.port}"}
