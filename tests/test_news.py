@@ -1,14 +1,12 @@
 import http.client
 import json
-import threading
 import unittest
 from datetime import date, datetime
-from http.server import ThreadingHTTPServer
 
 from brain.ai.vision import VisionError, interpret_response
 from brain.core.config import Config
 from brain.web.server import create_handler
-from tests.helpers import CaseBrain
+from tests.helpers import CaseBrain, WebServerMixin
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 64
 
@@ -118,20 +116,7 @@ class TestVision(CaseBrain):
         self.assertIn("message", self.brain.tools.execute("show_body_measurements"))
 
 
-class TestWebNews(CaseBrain):
-    def setUp(self):
-        super().setUp()
-
-        self.server = ThreadingHTTPServer(("127.0.0.1", 0), create_handler(self.brain))
-        self.server.daemon_threads = True
-        self.port = self.server.server_address[1]
-        threading.Thread(target=lambda: self.server.serve_forever(poll_interval=0.02), daemon=True).start()
-
-    def tearDown(self):
-        self.server.shutdown()
-        self.server.server_close()
-        super().tearDown()
-
+class TestWebNews(WebServerMixin, CaseBrain):
     def ask(self, method, path, body=None, kind="application/json"):
         con = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
         if isinstance(body, (dict, list)):
