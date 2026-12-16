@@ -138,8 +138,7 @@ class Config:
 
     WEB_PORT = _env_int("BRAIN_PORT", 8765)
 
-    # Local-only by default: only this same machine can reach it directly
-    # (remote access still goes through the password-gated Tailscale check).
+    # BRAIN is local-only for this release. Remote/mobile access will be added later.
     WEB_HOST = env("BRAIN_HOST", "127.0.0.1").strip() or "127.0.0.1"
 
     POLL_SECONDS = max(10, _env_int("BRAIN_POLL_SECONDS", 120))

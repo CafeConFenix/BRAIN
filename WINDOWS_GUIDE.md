@@ -95,6 +95,6 @@ The first time you open BRAIN it offers, with one button, to download the AI mod
 
 To uninstall: *Settings → Apps → BRAIN → Uninstall*. It asks whether you also want to delete your data (pantry, shopping, conversations, backups). Python and Ollama are left untouched; remove them from Apps if you no longer want them. (If you installed with `INSTALAR.bat`, just delete the BRAIN folder and the icons.)
 
-## 8. From your phone or another computer
+## 8. Phone access
 
-See [`REMOTE_ACCESS.md`](REMOTE_ACCESS.md).
+Phone and remote access are not enabled in this version. BRAIN's web layout remains responsive; a secure phone connection can be added later.

@@ -4,6 +4,7 @@ from brain.base.module import ModuleBase
 from brain.core import logger
 from brain.i18n import noop, t, vocab
 from brain.integrations.home_assistant import HomeAssistant, HomeAssistantError, read_config
+from brain.integrations.tuya import TuyaCloud, TuyaError, read_config as read_tuya_config
 from brain.modules.inventory import normalize
 
 # Kinds of device BRAIN can control.
@@ -47,6 +48,7 @@ DOMAIN_NAMES = {
 }
 
 CATALOG_CACHE_SECONDS = 60
+TUYA_CACHE_SECONDS = 30
 
 # Kinds shown with a switch in the web panel.
 SWITCH_PANEL = ("light", "switch", "fan", "cover", "climate", "input_boolean", "media_player", "humidifier")
@@ -97,6 +99,10 @@ class SmartHome(ModuleBase):
         super().__init__()
 
         self._ha = None
+        self._tuya = None
+        self._tuya_key = None
+        self._tuya_devices = None
+        self._tuya_devices_time = 0.0
         self._catalog = None
         self._catalog_hour = 0.0
         self._areas = None
@@ -120,13 +126,32 @@ class SmartHome(ModuleBase):
         return self._ha
 
     def connected(self):
-        return self.ha.configured
+        return self.ha.configured or self.tuya.configured
+
+    @property
+    def tuya(self):
+        """Tuya Cloud client, recreated when its saved credentials change."""
+        config = read_tuya_config()
+        key = (config["access_id"], config["access_secret"], config["region"])
+        if self._tuya is None or self._tuya_key != key:
+            self._tuya = TuyaCloud(config)
+            self._tuya_key = key
+            self._tuya_devices = None
+            self.forget_catalog()
+        return self._tuya
 
     def forget_catalog(self):
         """Force the states to be requested again next time (the rooms are kept)."""
 
         self._catalog = None
         self._catalog_hour = 0.0
+
+    def _tuya_list(self):
+        now = time.time()
+        if self._tuya_devices is None or now - self._tuya_devices_time >= TUYA_CACHE_SECONDS:
+            self._tuya_devices = self.tuya.devices()
+            self._tuya_devices_time = now
+        return self._tuya_devices
 
     # ------------------------------------------------------------------
     # Devices the user does not want to see
@@ -206,11 +231,11 @@ class SmartHome(ModuleBase):
         if self._catalog is not None and now - self._catalog_hour < ttl:
             return self._catalog
 
-        states = client.states()
+        states = client.states() if client.configured else []
 
         # Rooms almost never change: they are requested at most every 5 minutes.
         if self._areas is None or now - self._areas_time > 300:
-            self._areas = client.areas()
+            self._areas = client.areas() if client.configured else {}
             self._areas_time = now
 
         areas = self._areas
@@ -249,6 +274,48 @@ class SmartHome(ModuleBase):
                     "_words_area": {_root(p) for p in _words(areas.get(entity, ""))},
                 }
             )
+
+        # Tuya lights are represented in the same internal catalog as Home
+        # Assistant devices, so existing search, panel and safety logic applies.
+        if self.tuya.configured:
+            try:
+                tuya_devices = self._tuya_list()
+            except TuyaError as error:
+                logger.error(f"Tuya device refresh: {error}")
+                tuya_devices = []
+                self._tuya_devices = []
+                self._tuya_devices_time = time.time()
+            for device in tuya_devices:
+                category = str(device.get("category", "")).lower()
+                status = device.get("status") or []
+                values = {str(item.get("code", "")): item.get("value") for item in status if isinstance(item, dict)}
+                switch_code = next((code for code in ("switch_led", "switch", "switch_1") if code in values), "")
+                if category not in ("dj", "light", "lights") or not switch_code:
+                    continue
+                device_id = str(device.get("id") or device.get("device_id") or "").strip()
+                if not device_id:
+                    continue
+                entity = "tuya." + device_id
+                name = str(device.get("name") or device.get("custom_name") or device_id)
+                online = device.get("online", device.get("is_online"))
+                state = "unavailable" if online is False else ("on" if values[switch_code] else "off")
+                attrs = {"tuya_switch_code": switch_code, "tuya_status": values}
+                for code in ("bright_value", "bright_value_v2"):
+                    if code in values:
+                        try:
+                            attrs["brightness"] = round(float(values[code]) * 255 / 1000)
+                        except (TypeError, ValueError):
+                            pass
+                        attrs["tuya_brightness_code"] = code
+                        break
+                room = str(device.get("room_name") or device.get("roomName") or device.get("space_name") or "")
+                catalog.append({
+                    "entity": entity, "domain": "light", "name": name, "room": room,
+                    "state": state, "attributes": attrs,
+                    "_words_name": {_root(p) for p in _words(name)},
+                    "_keywords": {_root(p) for p in _words(name) if p not in _device_words() and p not in _padding()},
+                    "_words_area": {_root(p) for p in _words(room)},
+                })
 
         self._catalog = catalog
         self._catalog_hour = now
@@ -367,7 +434,7 @@ class SmartHome(ModuleBase):
 
         try:
             devices, plural = self.search(text, domains)
-        except HomeAssistantError as e:
+        except (HomeAssistantError, TuyaError) as e:
             return [], {"error": str(e)}
 
         if not devices:
@@ -415,10 +482,13 @@ class SmartHome(ModuleBase):
                 data.update(extra_data.get(gadget["domain"], {}))
 
             try:
-                self.ha.service(gadget["domain"], service, data)
+                if gadget["entity"].startswith("tuya."):
+                    self._tuya_service(gadget, service, extra_data.get(gadget["domain"], {}) if extra_data else {})
+                else:
+                    self.ha.service(gadget["domain"], service, data)
                 facts.append(gadget["name"])
                 logger.system(f"Smart home: {gadget['domain']}.{service} -> {gadget['entity']}")
-            except HomeAssistantError as e:
+            except (HomeAssistantError, TuyaError) as e:
                 failures.append(f"{gadget['name']}: {e}")
 
         self.forget_catalog()
@@ -429,6 +499,23 @@ class SmartHome(ModuleBase):
             result["failures"] = failures
 
         return result
+
+    def _tuya_service(self, gadget, service, extra_data=None):
+        """Execute the supported light actions against one Tuya device."""
+        attrs = gadget["attributes"]
+        values = {attrs["tuya_switch_code"]: service == "turn_on"}
+        if service != "turn_on" and service != "turn_off":
+            raise TuyaError("This Tuya light action is not supported yet.")
+        if extra_data and any(key in extra_data for key in ("rgb_color", "color_temp_kelvin")):
+            raise TuyaError("Color and color temperature are not supported for Tuya lights yet.")
+        if extra_data and "brightness_pct" in extra_data:
+            code = attrs.get("tuya_brightness_code")
+            if not code:
+                raise TuyaError("This Tuya light does not report a supported brightness control.")
+            values[code] = max(10, min(1000, int(round(float(extra_data["brightness_pct"]) * 10))))
+            values[attrs["tuya_switch_code"]] = True
+        self.tuya.command(gadget["entity"].split(".", 1)[1], [{"code": code, "value": value} for code, value in values.items()])
+        self._tuya_devices = None
 
     def turn_on(self, text, all_items=False):
         devices, problem = self._resolve(text, None, all_items)
@@ -652,7 +739,7 @@ class SmartHome(ModuleBase):
     def state_of(self, text):
         try:
             devices, _ = self.search(text, None, include_reading=True)
-        except HomeAssistantError as e:
+        except (HomeAssistantError, TuyaError) as e:
             return {"error": str(e)}
 
         if not devices:
@@ -765,7 +852,10 @@ class SmartHome(ModuleBase):
 
         on, off = services.get(gadget["domain"], ("turn_on", "turn_off"))
 
-        self.ha.service(gadget["domain"], on if turn_on else off, {"entity_id": gadget["entity"]})
+        if gadget["entity"].startswith("tuya."):
+            self._tuya_service(gadget, on if turn_on else off)
+        else:
+            self.ha.service(gadget["domain"], on if turn_on else off, {"entity_id": gadget["entity"]})
 
         logger.system(f"Smart home (panel): {gadget['entity']} -> {'turn_on' if turn_on else 'turn_off'}")
 
@@ -779,6 +869,8 @@ class SmartHome(ModuleBase):
         if gadget is None or gadget["domain"] not in ("scene", "script"):
             raise HomeAssistantError(t("That scene does not exist."))
 
+        if gadget["entity"].startswith("tuya."):
+            raise TuyaError("Tuya scenes are not supported yet.")
         self.ha.service(gadget["domain"], "turn_on", {"entity_id": gadget["entity"]})
 
         logger.system(f"Smart home (panel): scene {gadget['entity']}")

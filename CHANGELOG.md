@@ -4,6 +4,19 @@ All relevant BRAIN changes are documented in this file.
 
 ---
 
+## Unreleased
+
+### Added
+
+* Smart Life / Tuya Cloud connection in Settings, including device discovery and on/off control for compatible lights; brightness is available when the device reports a supported datapoint.
+
+### Changed
+
+* Phone and remote access are disabled for now. BRAIN accepts requests only from the computer running it; its responsive layout remains available locally.
+* Tuya setup documentation explains the cloud project and Smart Life account-linking steps.
+
+---
+
 ## [2.1.0] - 2026-11-08
 
 ### Added

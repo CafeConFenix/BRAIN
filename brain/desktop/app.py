@@ -13,21 +13,6 @@ ROOT = Path(__file__).resolve().parents[2]
 ICON = Path(__file__).with_name("brain.ico")
 
 
-def _republish_access(port: int) -> None:
-    from brain.core.config import Config
-    from brain.desktop.remote_access import find_tailscale, publish
-    from brain.web.access import Access
-
-    try:
-        if port != Config.WEB_PORT and Access().state().get("address"):
-            executable = find_tailscale()
-
-            if executable:
-                publish(executable, port)
-    except Exception as error:
-        logger.error(f"Remote access: {error!r}")
-
-
 def execute(brain, port: int, background: bool = False) -> int:
     from brain.cli import prepare_ai
     from brain.core.scheduler import start_scheduler
@@ -105,10 +90,6 @@ def execute(brain, port: int, background: bool = False) -> int:
     start_scheduler()
     threading.Thread(target=server.serve_forever, name="brain-web", daemon=True).start()
     logger.system(f"Desktop BRAIN started at {url}")
-
-    # If BRAIN could not use its usual port, access from a mobile (Tailscale)
-    # would need to point at the new one: it republishes itself.
-    threading.Thread(target=_republish_access, args=(port,), name="brain-access", daemon=True).start()
 
     # The AI gets ready separately so the window appears right away.
     threading.Thread(target=lambda: prepare_ai(brain, interactive=False), name="brain-ai", daemon=True).start()

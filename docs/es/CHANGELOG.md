@@ -4,6 +4,19 @@ Todos los cambios relevantes de BRAIN se documentan en este archivo.
 
 ---
 
+## Sin publicar
+
+### Añadido
+
+* Conexión con Smart Life / Tuya Cloud desde Ajustes, descubrimiento y control de encendido de luces compatibles; el brillo funciona cuando el dispositivo publica un datapoint compatible.
+
+### Cambiado
+
+* El acceso desde el móvil y otros ordenadores queda desactivado por ahora. BRAIN solo acepta solicitudes desde el ordenador donde se ejecuta; la interfaz adaptable sigue funcionando en local.
+* Se añadieron instrucciones para crear el proyecto Tuya y vincular la cuenta de Smart Life.
+
+---
+
 ## [2.1.0] - 2026-11-08
 
 ### Añadido

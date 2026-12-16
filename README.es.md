@@ -2,17 +2,18 @@
 
 **Asistente privado de inteligencia artificial local para tu hogar.** Gestiona despensa, compras, recetas, energía solar, agenda y domótica desde tu propio ordenador con Ollama.
 
-[Documentación principal en inglés](README.md) · [Registro de cambios](CHANGELOG.md) · [Acceso remoto](docs/es/REMOTE_ACCESS.md) · [Guía de domótica](docs/es/SMART_HOME_GUIDE.md)
+[Documentación principal en inglés](README.md) · [Registro de cambios](CHANGELOG.md) · [Conectar Smart Life](docs/es/SMART_LIFE_SETUP.md) · [Guía de domótica](docs/es/SMART_HOME_GUIDE.md)
 
 ## Qué ofrece
 
 - IA local mediante [Ollama](https://ollama.com), con selección de modelos y uso de herramientas.
 - Despensa, recetas, lista de la compra y gastos domésticos.
 - Integración opcional con [Home Assistant](https://www.home-assistant.io) para luces, interruptores, persianas, climatización y escenas.
+- Integración de luces Smart Life mediante Tuya Cloud; los estados y las órdenes pasan por los servidores de Tuya.
 - Seguimiento de energía solar cuando hay sensores compatibles.
 - Agenda, recordatorios, hábitos, tareas y memoria.
 - Interfaz web adaptable y datos almacenados localmente.
-- Acceso remoto opcional mediante Tailscale, HTTPS y contraseña.
+- BRAIN funciona solo en este PC por ahora; el acceso remoto desde el móvil se añadirá más adelante.
 
 BRAIN no controla cerraduras, puertas de garaje ni alarmas.
 
@@ -57,7 +58,7 @@ Abre http://localhost:8765. Docker conserva los datos de BRAIN y los modelos de 
 
 - Python 3.9 o posterior.
 - Ollama y un modelo compatible para las funciones de IA.
-- Home Assistant y Tailscale son opcionales.
+- Home Assistant y Tuya Cloud son opcionales.
 - Como orientación, un modelo 4B puede funcionar con 8 GB de RAM; los modelos mayores necesitan más recursos.
 
 El núcleo no requiere paquetes adicionales de pip.
@@ -78,16 +79,16 @@ python -m unittest discover -s tests -t .
 
 - La IA se ejecuta localmente con Ollama.
 - El servidor escucha en 127.0.0.1 por defecto.
-- El acceso remoto requiere contraseña y se recomienda utilizar Tailscale.
-- Las sesiones están firmadas y caducan.
+- BRAIN escucha solo en el ordenador local en esta versión.
+- Si conectas Smart Life, los estados y las órdenes de los dispositivos pasan por Tuya Cloud.
 - No se permite controlar cerraduras, puertas de garaje ni alarmas.
 
-Consulta la [guía de acceso remoto en español](docs/es/REMOTE_ACCESS.md) antes de habilitar el acceso remoto.
+Consulta la [guía de conexión con Smart Life](docs/es/SMART_LIFE_SETUP.md) para vincular las luces Tuya.
 
 ## Documentación y soporte
 
 - [Guía de Windows](docs/es/WINDOWS_GUIDE.md)
-- [Acceso remoto](docs/es/REMOTE_ACCESS.md)
+- [Conexión con Smart Life / Tuya](docs/es/SMART_LIFE_SETUP.md)
 - [Guía de domótica](docs/es/SMART_HOME_GUIDE.md)
 - [Registro de cambios](CHANGELOG.md)
 - [Issues](https://github.com/CafeConFenix/BRAIN/issues)

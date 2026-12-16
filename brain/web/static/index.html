@@ -440,7 +440,7 @@
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>
     <span class="contador" id="contadorAvisos">0</span>
   </button>
-  <button class="icono" id="ajustes" type="button" title="Ajustes: sonidos y acceso desde el móvil" aria-label="Ajustes" data-i18n-title="Ajustes: sonidos y acceso desde el móvil" data-i18n-aria="Ajustes">
+  <button class="icono" id="ajustes" type="button" title="Ajustes: sonidos y dispositivos de la casa" aria-label="Ajustes" data-i18n-title="Ajustes: sonidos y dispositivos de la casa" data-i18n-aria="Ajustes">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
   </button>
   <button class="icono" id="tema" type="button" title="Cambiar entre tema claro y oscuro" aria-label="Cambiar tema" data-i18n-title="Cambiar entre tema claro y oscuro" data-i18n-aria="Cambiar tema">
@@ -685,21 +685,27 @@
       <button type="button" class="secundario" id="btnAsistente" style="display:none" data-i18n="Asistente: Home Assistant y energía">Asistente: Home Assistant y energía</button>
     </div>
 
+    <h3>Tuya / Smart Life</h3>
+    <p>Conecta el proyecto de Tuya Cloud que hayas vinculado a tu cuenta de Smart Life. BRAIN guardará las claves en este PC y consultará la nube de Tuya.</p>
+    <details class="como"><summary>¿Cómo consigo las claves?</summary>
+      <ol>
+        <li>En <a href="https://iot.tuya.com/" target="_blank" rel="noopener">Tuya IoT Platform</a>, crea un proyecto Cloud Development para hogar inteligente y elige el centro de datos de Europa.</li>
+        <li>Activa las APIs de dispositivos y vincula tu cuenta de Smart Life escaneando el QR del proyecto desde la app.</li>
+        <li>Copia el Access ID y el Access Secret del proyecto. No uses la contraseña de Smart Life.</li>
+      </ol>
+    </details>
+    <label class="campo">Región de Tuya
+      <select id="tuyaRegion"><option value="eu">Europa</option><option value="us">Estados Unidos</option><option value="cn">China</option><option value="in">India</option></select>
+    </label>
+    <label class="campo">Access ID<input type="text" id="tuyaId" autocomplete="off" spellcheck="false"></label>
+    <label class="campo">Access Secret<input type="password" id="tuyaSecret" autocomplete="new-password"></label>
+    <p id="tuyaEstado" class="pista" role="status" aria-live="polite"></p>
+    <button type="button" class="secundario" id="tuyaGuardar">Probar y conectar Smart Life</button>
+
     <h3 data-i18n="Sonidos de los avisos">Sonidos de los avisos</h3>
     <p data-i18n="Sube un sonido (.wav, .mp3 u .ogg, máximo 3 MB) y elige cuál suena para cada tipo de aviso.">Sube un sonido (.wav, .mp3 u .ogg, máximo 3 MB) y elige cuál suena para cada tipo de aviso.</p>
     <div id="listaSonidos" class="ajuste-lista"></div>
     <label class="subir"><span data-i18n="Añadir un sonido">Añadir un sonido</span><input type="file" id="archivoSonido" accept=".wav,.mp3,.ogg,audio/*"></label>
-
-    <h3 id="tituloAcceso" data-i18n="Acceso desde el móvil u otro PC">Acceso desde el móvil u otro PC</h3>
-    <div id="bloqueAcceso">
-      <p id="textoAcceso"></p>
-      <div class="fila-acceso">
-        <input type="password" id="claveAcceso" placeholder="Nueva contraseña (mínimo 8 caracteres)" autocomplete="new-password" aria-label="Contraseña de acceso" data-i18n-ph="Nueva contraseña (mínimo 8 caracteres)" data-i18n-aria="Contraseña de acceso">
-        <button type="button" class="primario" id="guardarClave" data-i18n="Guardar">Guardar</button>
-      </div>
-      <p class="pista" data-i18n="Para conectarte desde fuera de casa hace falta Tailscale. Consulta la gu&iacute;a &quot;REMOTE_ACCESS.md&quot; para configurarlo.">Para conectarte desde fuera de casa hace falta Tailscale. Consulta la guía "REMOTE_ACCESS.md" para configurarlo.</p>
-    </div>
-    <button type="button" class="secundario" id="salirSesion" style="display:none" data-i18n="Cerrar sesión en este dispositivo">Cerrar sesión en este dispositivo</button>
 
     <h3 id="tituloCerrar" style="display:none" data-i18n="Cerrar BRAIN">Cerrar BRAIN</h3>
     <p id="textoCerrar" style="display:none" data-i18n="Al cerrar la ventana, BRAIN se cierra del todo. Si prefieres que siga en segundo plano (icono junto al reloj) para que suenen los avisos, actívalo aquí.">Al cerrar la ventana, BRAIN se cierra del todo. Si prefieres que siga en segundo plano (icono junto al reloj) para que suenen los avisos, actívalo aquí.</p>
@@ -1166,7 +1172,7 @@ async function refrescarDispositivos() {
     const r = await api("/api/devices");
     vaciar(caja); vaciar(escenas);
     if (!r.connected) {
-      const p = el("p", "vacio", T("Para encender luces y ver tus dispositivos aquí, conecta Home Assistant. "));
+      const p = el("p", "vacio", T("Conecta Home Assistant o Tuya / Smart Life en Ajustes para ver y controlar tus dispositivos."));
       const b = el("button", "suave", T("Conectar ahora")); b.type = "button";
       b.addEventListener("click", () => abrirAsistente(1));
       p.appendChild(b);
@@ -2484,17 +2490,12 @@ async function cargarAjustes() {
     $("swFondo").setAttribute("aria-checked", String(!!datos.background));
     $("swArranque").setAttribute("aria-checked", String(!!datos.autostart));
   } catch (e) { /* sin modo escritorio */ }
-  let local = true, estado = null;
-  try { estado = await api("/api/access"); } catch (e) { local = false; }
-  $("bloqueAcceso").style.display = local ? "" : "none";
-  $("tituloAcceso").style.display = local ? "" : "none";
-  $("salirSesion").style.display = local ? "none" : "";
-  $("btnAsistente").style.display = local ? "" : "none";
-  if (estado) {
-    $("textoAcceso").textContent = estado.configured
-      ? T("La contraseña está puesta.") + (estado.address ? T(" Dirección privada: ") + estado.address : "") + T(" Puedes cambiarla aquí.")
-      : T("Todavía no hay contraseña: sin ella, nadie puede entrar a BRAIN desde fuera de este ordenador.");
-  }
+  $("btnAsistente").style.display = "";
+  try {
+    const config = await api("/api/config/state");
+    $("tuyaEstado").textContent = config.tuya.configured ? "Smart Life está conectado. BRAIN mostrará sus luces compatibles." : "Pendiente de conectar.";
+    $("tuyaRegion").value = config.tuya.region || "eu";
+  } catch (e) { $("tuyaEstado").textContent = e.message; }
 }
 
 $("selIdioma").addEventListener("change", () => aplicarIdioma($("selIdioma").value, true));
@@ -2518,9 +2519,15 @@ $("archivoSonido").onchange = async (ev) => {
     pintarSonidos(d); aviso(T("Sonido añadido"));
   } catch (e) { aviso(e.message, true); }
 };
-$("guardarClave").onclick = async () => {
-  try { await enviarJSON("/api/access/password", { key: $("claveAcceso").value }); $("claveAcceso").value = ""; aviso(T("Contraseña guardada")); cargarAjustes(); }
-  catch (e) { aviso(e.message, true); }
+$("tuyaGuardar").onclick = async () => {
+  const b = $("tuyaGuardar"); b.disabled = true; $("tuyaEstado").textContent = "Comprobando proyecto y dispositivos de Smart Life…";
+  try {
+    const r = await enviarJSON("/api/config/tuya/save", { access_id: $("tuyaId").value, access_secret: $("tuyaSecret").value, region: $("tuyaRegion").value });
+    $("tuyaId").value = ""; $("tuyaSecret").value = "";
+    $("tuyaEstado").textContent = "Conectado. Se han encontrado " + r.devices + " dispositivos.";
+    aviso("Smart Life conectado"); refrescarDispositivos();
+  } catch (e) { $("tuyaEstado").textContent = e.message; }
+  b.disabled = false;
 };
 [["swFondo", "background"], ["swArranque", "autostart"]].forEach(([id, accion]) => {
   $(id).onclick = async () => {
@@ -2537,7 +2544,6 @@ $("cerrarBrain").onclick = async () => {
   document.body.textContent = T("BRAIN se ha cerrado.");
   setTimeout(() => window.close(), 600);
 };
-$("salirSesion").onclick = async () => { try { await enviarJSON("/api/access/logout"); } catch (e) { /* nada */ } location.reload(); };
 
 if ("serviceWorker" in navigator) { navigator.serviceWorker.register("/sw.js").catch(() => {}); }
 </script>

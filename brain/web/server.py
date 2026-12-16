@@ -553,15 +553,12 @@ def create_handler(brain, access=None, on_show=None, actions=None, settings=None
             return self.headers.get("Host", "")
 
         def _mode(self):
-            """'local' (this same machine), 'remote' (Tailscale or another authorized host) or None."""
+            """Only accept requests addressed to this computer; remote access is disabled."""
 
             host = self._host()
 
             if access.is_local(host, self.server.server_address[1]):
                 return "local"
-
-            if access.is_remote_allowed(host):
-                return "remote"
 
             return None
 

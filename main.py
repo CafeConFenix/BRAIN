@@ -30,13 +30,6 @@ def read_arguments(arguments=None):
     )
 
     mode.add_argument(
-        "--configure-access",
-        "--configurar-acceso",
-        action="store_true",
-        help="turn on access from a phone or another PC (password and Tailscale)",
-    )
-
-    mode.add_argument(
         "--console",
         "--consola",
         action="store_true",
@@ -227,7 +220,6 @@ def main(arguments=None):
         or options.upgrade_model
         or options.configure_smart_home
         or options.configure_energy
-        or options.configure_access
     )
 
     brain = Brain(quiet=quiet)
@@ -240,11 +232,6 @@ def main(arguments=None):
 
     if options.configure_energy:
         return configure_energy(brain)
-
-    if options.configure_access:
-        from brain.desktop.remote_access import configure_access
-
-        return configure_access(Config.WEB_PORT)
 
     if options.diagnose:
         diagnose(brain)

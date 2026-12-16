@@ -14,7 +14,7 @@
 [![Core dependencies](https://img.shields.io/badge/pip%20dependencies-0-success?style=for-the-badge)](#-requirements--modules)
 [![Ollama](https://img.shields.io/badge/LLM-Ollama-000000?style=for-the-badge)](https://ollama.com)
 
-[Install](#-one-click-install-on-windows) · [Features](#-key-features) · [Requirements](#-requirements--modules) · [Remote access](#-use-it-from-your-phone) · [Docs](#-documentation) · [Español](README.es.md)
+[Install](#-one-click-install-on-windows) · [Features](#-key-features) · [Requirements](#-requirements--modules) · [Docs](#-documentation) · [Español](README.es.md)
 
 </div>
 
@@ -22,7 +22,7 @@
 
 ## 🖥️ See it running
 
-BRAIN is a real desktop app: its own window, a tray icon, notifications with your own sounds, and a local web UI you can also open from your phone. Light and dark themes, responsive down to mobile.
+BRAIN is a real desktop app: its own window, a tray icon, notifications with your own sounds, and a local web UI. Light and dark themes, responsive down to mobile. Phone access is disabled in this version.
 
 <table>
   <tr>
@@ -67,6 +67,10 @@ BRAIN is a real desktop app: its own window, a tray icon, notifications with you
 - Auto-detects your inverter and meter sensors: production, house consumption, grid import/export, battery.
 - History in SQLite and an optimizer that tells you which hours have spare solar for the washing machine or dishwasher.
 
+### 💡 Smart Life / Tuya lights
+- Connect a Tuya Cloud project linked to your Smart Life app account. BRAIN discovers compatible lights and can switch them and adjust reported brightness.
+- Tuya commands currently use Tuya Cloud; local-only Tuya control is not included yet. Setup: [`SMART_LIFE_SETUP.md`](SMART_LIFE_SETUP.md).
+
 ### 🥫 Pantry, recipes & shopping
 - Paste a messy list (`Milk, 2 units` / `2 x eggs`) and it is parsed into your pantry, fridge or freezer.
 - *"We ran out of rice"* → it lands on the shopping list. Recipes consider your pantry **plus** household basics (oil, salt, flour, water…); missing ingredients go to the shopping list in one step.
@@ -76,8 +80,8 @@ BRAIN is a real desktop app: its own window, a tray icon, notifications with you
 - Native Windows toasts with **your own sounds** (`.wav`, `.mp3`, `.ogg`, uploaded from Settings), per-type sounds and a do-not-disturb window.
 - Daily summary, reminders, calendar alerts and automation alerts that keep sounding when the window is closed.
 
-### 📱 Private remote access
-- Optional [Tailscale](https://tailscale.com) integration: reach BRAIN from your phone or another PC, HTTPS, **no router ports opened**, password required, installable as a phone app (PWA).
+### 🔒 Local access
+- BRAIN currently listens on this PC only. Phone and remote access are not enabled in this version.
 
 ---
 
@@ -91,12 +95,11 @@ BRAIN is a real desktop app: its own window, a tray icon, notifications with you
 | Pantry · shopping list · calendar · memory · weight tracking | Python 3.9+ | ✅ (use the 105 tools from the console or the UI panels) |
 | Backups & restore, SQLite storage, scheduler, reminders, sound notifications | Python 3.9+ | ✅ |
 | Document search (BM25 over your `.txt`/`.md`/`.json`) | Python 3.9+ | ✅ |
-| Password-protected remote access | Python 3.9+ | ✅ (HTTPS path needs Tailscale, below) |
 | **Natural-language chat, recipes, tool calling, automations by voice/text** | 🔌 [Ollama](https://ollama.com) + one model | ❌ |
 | Reading a scale screenshot | 🔌 Ollama + a vision-capable model | ❌ |
-| **Smart home control, live solar energy, sensor alerts** | 🔌 [Home Assistant](https://www.home-assistant.io) (URL + long-lived token) | ❌ |
+| **Smart home, solar energy and sensor alerts via Home Assistant** | 🔌 [Home Assistant](https://www.home-assistant.io) (URL + long-lived token) | ❌ |
+| **Smart Life / Tuya lights** | 🔌 Tuya Cloud project linked to the Smart Life app account | ❌ |
 | **Microphone (speech to text)** | 🔌 [`faster-whisper`](https://github.com/SYSTRAN/faster-whisper) (+ `numpy`), installed on demand from the UI; local, model downloaded once | ❌ |
-| Remote access from phone / other PC | 🔌 [Tailscale](https://tailscale.com) | ❌ |
 | Own app window | Microsoft Edge or Chrome (Edge ships with Windows); falls back to your default browser | ✅ |
 
 **First thing to try (no Home Assistant, no microphone needed):** install, open BRAIN and say
@@ -130,7 +133,6 @@ Prefer a wizard installer? Double-click **`CREAR_SETUP.bat`** once: it builds a 
 | `MEJORAR_IA.bat` | Re-measures your PC and picks a better model |
 | `CONFIGURAR_DOMOTICA.bat` | Connects Home Assistant ([guide](SMART_HOME_GUIDE.md)) |
 | `CONFIGURAR_ENERGIA.bat` | Picks the inverter sensors for live energy |
-| `CONFIGURAR_ACCESO.bat` | Sets the password and publishes BRAIN on your Tailscale network |
 | `DIAGNOSTICO.bat` | Shows what is installed and what is failing |
 
 ---
@@ -177,19 +179,15 @@ What the compose file does, in plain terms:
 - **`ollama`**: runs Ollama itself, with its models stored in the `ollama_data` volume so they survive container rebuilds. If you have an NVIDIA GPU, uncomment the `deploy:` block in `docker-compose.yml` (needs the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) installed on the host) so it runs on the GPU instead of the CPU.
 - **`brain`**: builds BRAIN's image from the included `Dockerfile` and talks to the `ollama` container over Docker's internal network (`BRAIN_OLLAMA_URL=http://ollama:11434`) — no setup needed on your part. Its own data (pantry, chat history, backups…) lives in the `brain_data` volume, and port `8765` is published to your machine so you can open it from a browser.
 
-Home Assistant and Tailscale remote access work the same way as on Windows: open the web UI's Settings panel and connect them from there, no extra container needed.
+Home Assistant and Tuya Cloud work the same way as on Windows: open the web UI's Settings panel and connect them there, no extra container needed.
 
 **What doesn't apply in a container:** the desktop window, tray icon and Windows notifications (there's no desktop to show them on — you'll use the web UI instead), and the microphone (it would need the host's audio devices passed through, which varies a lot by setup; if you need voice, Option A above is simpler).
 
 ---
 
-## 📱 Use it from your phone
+## 📱 Phone access
 
-1. Install Tailscale on the PC running BRAIN and on your phone (same account).
-2. Double-click `CONFIGURAR_ACCESO.bat`, choose a password (8+ chars).
-3. Open the `https://<your-pc>.<tailnet>.ts.net` address it prints, sign in, and *Add to Home Screen*.
-
-BRAIN itself only listens on `127.0.0.1`. Tailscale publishes it inside your private network; requests that arrive that way must carry a signed session cookie (PBKDF2 password, 30-day HMAC session, lockout after 5 wrong tries, `Host`/`Origin` checks). Full guide: [`REMOTE_ACCESS.md`](REMOTE_ACCESS.md).
+Remote access from a phone is not enabled yet. BRAIN's web layout remains responsive; a secure phone connection can be added in a later release.
 
 ---
 
@@ -216,16 +214,16 @@ Tool names are Spanish identifiers (the project's UI language); they are plain P
 
 ```text
 BRAIN/
-├── main.py                     # --desktop | --web | --console | --configure-access | ...
+├── main.py                     # --desktop | --web | --console | ...
 ├── brain/
 │   ├── core/                   # Brain, config, SQLite (database.py), scheduler, notifier, hardware
 │   ├── ai/                     # Ollama client, tool-calling loop, vision, tool filtering
 │   ├── modules/                # pantry, shopping, energy, domotics, alerts, backups, documents...
 │   ├── tools/builtin/          # the 105 tools exposed to the model
-│   ├── integrations/           # Home Assistant REST client
+│   ├── integrations/           # Home Assistant REST and Tuya Cloud clients
 │   ├── voice/                  # conversations + local Whisper (windowed-sinc resampling)
-│   ├── web/                    # http.server UI + password/session layer + PWA
-│   └── escritorio/             # app window, tray icon, autostart, single instance, Tailscale wizard
+│   ├── web/                    # local http.server UI and PWA
+│   └── escritorio/             # app window, tray icon, autostart, single instance
 ├── instalador/                 # Inno Setup wizard script and its builder
 ├── scripts/instalar.ps1        # Python + Ollama + model setup
 ├── tests/                      # 442 tests executed (432 passed, 10 skipped), no Ollama or Home Assistant needed
@@ -260,7 +258,7 @@ All optional, via environment variables:
 
 ## 🔒 Privacy & honesty
 
-- Everything runs on your machine. No telemetry, no cloud calls (except downloading Ollama models, Whisper models and Python packages when you ask for them).
+- BRAIN and its AI run locally, with no telemetry. If you connect Smart Life, device status and commands are sent to Tuya Cloud; model inference and other BRAIN data remain on your PC.
 - BRAIN never operates locks, garage doors or alarms, whatever the model says.
 - **Tested vs. unverified:** the latest CI run executed 442 tests: 432 passed and 10 were skipped. CI passed on Ubuntu and Windows. This automated coverage is not a substitute for a real Windows installer and desktop smoke test. The Windows-only shell pieces — tray icon, toast notifications, the Edge app window, the installer `.exe` build and Whisper on real audio — were written to Microsoft's documented behaviour but could not be exercised on a real Windows machine in CI. Bug reports from Windows users are very welcome.
 
@@ -269,7 +267,7 @@ All optional, via environment variables:
 ## 📚 Documentation
 
 - [`WINDOWS_GUIDE.md`](WINDOWS_GUIDE.md) — step-by-step Windows guide and troubleshooting
-- [`REMOTE_ACCESS.md`](REMOTE_ACCESS.md) — phone / remote access with Tailscale
+- [`SMART_LIFE_SETUP.md`](SMART_LIFE_SETUP.md) — connect Tuya Cloud to Smart Life
 - [`SMART_HOME_GUIDE.md`](SMART_HOME_GUIDE.md) — connecting Home Assistant
 - [`CHANGELOG.md`](CHANGELOG.md) · [`docs/ROADMAP.md`](docs/ROADMAP.md)
 - [`README.es.md`](README.es.md) — the previous Spanish README

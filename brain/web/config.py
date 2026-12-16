@@ -20,6 +20,7 @@ from brain.integrations.home_assistant import (
     read_config,
     normalize_url,
 )
+from brain.integrations.tuya import TuyaCloud, TuyaError, read_config as read_tuya_config, save_config as save_tuya_config
 from brain.modules.energy import (
     ROLE_NAMES,
     ROLES,
@@ -37,6 +38,7 @@ LOCAL_ONLY = (
     "/api/config/state",
     "/api/config/ha/search",
     "/api/config/ha/save",
+    "/api/config/tuya/save",
     "/api/config/energy",
     "/api/config/energy/save",
     "/api/config/skip",
@@ -46,6 +48,7 @@ GET_ROUTES = ("/api/config/state", "/api/config/energy", "/api/config/devices")
 POST_ROUTES = (
     "/api/config/ha/search",
     "/api/config/ha/save",
+    "/api/config/tuya/save",
     "/api/config/energy/save",
     "/api/config/skip",
     "/api/config/devices/save",
@@ -84,15 +87,32 @@ def saved_sensors() -> dict:
 def config_state() -> dict:
     url, token = read_config()
     connected = bool(url and token)
+    tuya = read_tuya_config()
+    tuya_connected = bool(tuya["access_id"] and tuya["access_secret"])
     energy = read_energy_sensors()
 
     return {
         "ha": {"configured": connected, "url": url, "token_saved": bool(token)},
+        "tuya": {"configured": tuya_connected, "region": tuya["region"]},
         "energy": {"configured": any(energy.get(role) for role in ROLES), "sensors": saved_sensors()},
         "assistant_seen": assistant_seen(),
         # The wizard only appears the first time, while nothing is configured yet.
-        "first_time": not connected and not assistant_seen(),
+        "first_time": not connected and not tuya_connected and not assistant_seen(),
     }
+
+
+def save_tuya(data) -> dict:
+    """Verify the Tuya project credentials and linked Smart Life devices first."""
+    current = read_tuya_config()
+    access_id = str(data.get("access_id") or current["access_id"]).strip()
+    access_secret = str(data.get("access_secret") or current["access_secret"]).strip()
+    region = str(data.get("region") or current["region"]).strip().lower()
+    client = TuyaCloud({"access_id": access_id, "access_secret": access_secret, "region": region}, timeout=15)
+    devices = client.check()
+    if not devices:
+        raise ValueError(t("Tuya credentials work, but no linked Smart Life devices were found. Link your app account to the Tuya cloud project first."))
+    save_tuya_config(access_id, access_secret, region)
+    return {"ok": True, "devices": len(devices)}
 
 
 def find_ha() -> dict:
@@ -257,6 +277,9 @@ def handle(brain, method, path, data, local):
         if path == "/api/config/ha/save":
             return 200, save_ha(data.get("url"), data.get("token"))
 
+        if path == "/api/config/tuya/save":
+            return 200, save_tuya(data)
+
         if path == "/api/config/energy" and method == "GET":
             return 200, energy_candidates()
 
@@ -274,7 +297,7 @@ def handle(brain, method, path, data, local):
         if path == "/api/config/devices/save":
             return 200, save_devices(brain, data)
 
-    except HomeAssistantError as error:
+    except (HomeAssistantError, TuyaError) as error:
         return 502, {"error": str(error)}
 
     except ValueError as error:

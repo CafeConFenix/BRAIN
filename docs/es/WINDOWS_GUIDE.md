@@ -97,4 +97,4 @@ Para desinstalar: *Configuración → Aplicaciones → BRAIN → Desinstalar*. T
 
 ## 8. Desde el móvil u otro ordenador
 
-Mira [`REMOTE_ACCESS.md`](docs/es/REMOTE_ACCESS.md) (o [en inglés](REMOTE_ACCESS.md)).
+El acceso desde el móvil no está habilitado en esta versión.
