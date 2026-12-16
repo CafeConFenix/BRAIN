@@ -87,15 +87,11 @@ class TestAccess(CaseBrain):
 
 
 class TestServerRemote(CaseBrain):
+    """The web UI is host-only while mobile access is intentionally disabled."""
+
     def setUp(self):
         super().setUp()
-        self.access = Access(Path(Config.DATA) / "access.json")
-        self.shown = threading.Event()
-        self.exited = threading.Event()
-        self.server = ThreadingHTTPServer(
-            ("127.0.0.1", 0),
-            create_handler(self.brain, self.access, self.shown.set, actions={"quit": self.exited.set}, settings=lambda: {"background": True, "autostart": False}),
-        )
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), create_handler(self.brain))
         self.server.daemon_threads = True
         self.port = self.server.server_address[1]
         threading.Thread(target=lambda: self.server.serve_forever(poll_interval=0.02), daemon=True).start()
@@ -105,206 +101,25 @@ class TestServerRemote(CaseBrain):
         self.server.server_close()
         super().tearDown()
 
-    def ask(self, method, path, body=None, host=None, headers=None, raw=None):
+    def ask(self, method, path, body=None, host=None):
         con = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
-        h = {"Host": host or f"127.0.0.1:{self.port}"}
-
-        if method == "POST" and raw is None:
-            h["Content-Type"] = "application/json"
-
-        h.update(headers or {})
-        data = raw if raw is not None else (json.dumps(body) if body is not None else None)
-        con.request(method, path, body=data, headers=h)
-        r = con.getresponse()
-        text = r.read()
-        cabs = dict(r.getheaders())
+        headers = {"Host": host or f"127.0.0.1:{self.port}"}
+        if method == "POST":
+            headers["Content-Type"] = "application/json"
+        con.request(method, path, json.dumps(body) if body is not None else None, headers)
+        response = con.getresponse()
+        data = response.read()
         con.close()
+        return response.status, data
 
-        return r.status, text, cabs
+    def test_remote_requests_are_rejected(self):
+        for method, path, body in (("GET", "/", None), ("GET", "/api/state", None), ("POST", "/api/access/login", {"key": "unused"})):
+            self.assertEqual(self.ask(method, path, body, REMOTE_HOST)[0], 403, path)
 
-    def start_remote_session(self):
-        self.access.set_password("una-clave-larga")
-        code, _, cabs = self.ask("POST", "/api/access/login", {"key": "una-clave-larga"}, host=REMOTE_HOST)
+    def test_local_requests_continue_to_work(self):
+        code, body = self.ask("GET", "/api/state")
         self.assertEqual(code, 200)
-
-        return cabs["Set-Cookie"].split(";")[0]
-
-    def test_remote_without_contrasena_configured(self):
-        code, _, _ = self.ask("GET", "/api/state", host=REMOTE_HOST)
-        self.assertEqual(code, 403)
-
-    def test_remote_without_session_asks_login(self):
-        self.access.set_password("una-clave-larga")
-        code, body, _ = self.ask("GET", "/", host=REMOTE_HOST)
-        self.assertEqual(code, 200)
-        self.assertIn(b"Password", body)
-        code, _, _ = self.ask("GET", "/api/state", host=REMOTE_HOST)
-        self.assertEqual(code, 401)
-        code, _, _ = self.ask("POST", "/api/chat", {"message": "hola"}, host=REMOTE_HOST)
-        self.assertEqual(code, 401)
-
-    def test_headers_of_tailscale_serve(self):
-        """Lo que llega a través de `tailscale serve`: Host privado y cabeceras de proxy."""
-
-        self.access.set_password("una-clave-larga")
-        proxy = {"X-Forwarded-For": "100.64.0.9", "X-Forwarded-Proto": "https", "Tailscale-User-Login": "yo@example.com"}
-        code, body, _ = self.ask("GET", "/", host=REMOTE_HOST, headers=proxy)
-        self.assertEqual((code, b"Password" in body), (200, True))
-        code, _, cabs = self.ask("POST", "/api/access/login", {"key": "una-clave-larga"}, host=REMOTE_HOST,
-                                     headers={**proxy, "Origin": f"https://{REMOTE_HOST}"})
-        self.assertEqual(code, 200)
-        code, _, _ = self.ask("GET", "/", host=REMOTE_HOST, headers={**proxy, "Cookie": cabs["Set-Cookie"].split(";")[0]})
-        self.assertEqual(code, 200)
-
-    def test_a_failure_interno_responde_500(self):
-        with mock.patch("brain.web.server.build_state", side_effect=RuntimeError("boom")):
-            code, body, _ = self.ask("GET", "/api/state")
-
-        self.assertEqual(code, 500)
-        self.assertIn(b"boom", body)
-
-    def test_login_incorrect(self):
-        self.access.set_password("una-clave-larga")
-        code, _, _ = self.ask("POST", "/api/access/login", {"key": "mal"}, host=REMOTE_HOST)
-        self.assertEqual(code, 401)
-
-    def test_login_y_access(self):
-        cookie = self.start_remote_session()
-        code, _, _ = self.ask("GET", "/api/state", host=REMOTE_HOST, headers={"Cookie": cookie})
-        self.assertEqual(code, 200)
-
-    def test_cookie_segura_with_https(self):
-        self.access.set_password("una-clave-larga")
-        _, _, cabs = self.ask("POST", "/api/access/login", {"key": "una-clave-larga"}, host=REMOTE_HOST, headers={"X-Forwarded-Proto": "https"})
-        self.assertIn("Secure", cabs["Set-Cookie"])
-        self.assertIn("HttpOnly", cabs["Set-Cookie"])
-        self.assertIn("SameSite=Strict", cabs["Set-Cookie"])
-
-    def test_host_unknown_rejected(self):
-        code, _, _ = self.ask("GET", "/api/state", host="malvado.example.com")
-        self.assertEqual(code, 403)
-
-    def test_origen_different_rejected(self):
-        cookie = self.start_remote_session()
-        code, _, _ = self.ask("POST", "/api/clear", {}, host=REMOTE_HOST, headers={"Cookie": cookie, "Origin": "https://malvado.example.com"})
-        self.assertEqual(code, 403)
-
-    def test_local_no_asks_contrasena(self):
-        code, _, _ = self.ask("GET", "/api/state")
-        self.assertEqual(code, 200)
-
-    def test_change_key_only_in_local(self):
-        cookie = self.start_remote_session()
-        code, _, _ = self.ask("POST", "/api/access/password", {"key": "otra-clave-larga"}, host=REMOTE_HOST, headers={"Cookie": cookie})
-        self.assertEqual(code, 403)
-        code, _, _ = self.ask("POST", "/api/access/password", {"key": "otra-clave-larga"})
-        self.assertEqual(code, 200)
-        self.assertTrue(self.access.verify_password("otra-clave-larga"))
-
-    def test_state_access_only_local(self):
-        cookie = self.start_remote_session()
-        self.assertEqual(self.ask("GET", "/api/access", host=REMOTE_HOST, headers={"Cookie": cookie})[0], 403)
-        self.assertEqual(self.ask("GET", "/api/access")[0], 200)
-
-    def test_exit_borra_cookie(self):
-        cookie = self.start_remote_session()
-        code, _, cabs = self.ask("POST", "/api/access/logout", {}, host=REMOTE_HOST, headers={"Cookie": cookie})
-        self.assertEqual(code, 200)
-        self.assertIn("Max-Age=0", cabs["Set-Cookie"])
-
-    def test_pwa_publica_after_login(self):
-        cookie = self.start_remote_session()
-
-        for path in ("/manifest.webmanifest", "/sw.js", "/iconos/icono-192.png", "/iconos/icono-512.png", "/favicon.ico"):
-            code, body, _ = self.ask("GET", path, host=REMOTE_HOST, headers={"Cookie": cookie})
-            self.assertEqual(code, 200, path)
-            self.assertTrue(body)
-
-    def test_manifest_valid(self):
-        _, body, _ = self.ask("GET", "/manifest.webmanifest")
-        data = json.loads(body)
-        self.assertEqual(data["display"], "standalone")
-        self.assertEqual({i["sizes"] for i in data["icons"]}, {"192x192", "512x512"})
-
-    def test_show_window_only_in_local(self):
-        cookie = self.start_remote_session()
-        self.assertEqual(self.ask("POST", "/api/desktop/show", {}, host=REMOTE_HOST, headers={"Cookie": cookie})[0], 404)
-        self.assertFalse(self.shown.is_set())
-        self.assertEqual(self.ask("POST", "/api/desktop/show", {})[0], 200)
-        self.assertTrue(self.shown.wait(2))
-
-    def test_exit_only_in_local_y_responde_antes(self):
-        cookie = self.start_remote_session()
-        self.assertEqual(self.ask("POST", "/api/desktop/quit", {}, host=REMOTE_HOST, headers={"Cookie": cookie})[0], 404)
-        self.assertFalse(self.exited.is_set())
-        self.assertEqual(self.ask("POST", "/api/desktop/quit", {})[0], 200)
-        self.assertTrue(self.exited.wait(2))
-        self.assertEqual(self.ask("POST", "/api/desktop/inexistente", {})[0], 404)
-
-    def test_exit_rechaza_other_origenes(self):
-        code, _, _ = self.ask("POST", "/api/desktop/quit", {}, headers={"Origin": "https://malvado.example.com"})
-        self.assertEqual(code, 403)
-        self.assertFalse(self.exited.is_set())
-
-    def test_boton_of_close_only_in_local(self):
-        self.assertTrue(json.loads(self.ask("GET", "/api/desktop")[1])["available"])
-        cookie = self.start_remote_session()
-        self.assertFalse(json.loads(self.ask("GET", "/api/desktop", host=REMOTE_HOST, headers={"Cookie": cookie})[1])["available"])
-
-    def test_settings_of_desktop_only_in_local(self):
-        local = json.loads(self.ask("GET", "/api/desktop/state")[1])
-        self.assertTrue(local["available"])
-        self.assertTrue(local["background"])
-        self.assertFalse(local["autostart"])
-        cookie = self.start_remote_session()
-        remote = json.loads(self.ask("GET", "/api/desktop/state", host=REMOTE_HOST, headers={"Cookie": cookie})[1])
-        self.assertEqual(remote, {"available": False})
-
-    # ---- sonidos propios ----
-
-    def test_upload_assign_y_delete_sound(self):
-        code, body, _ = self.ask("POST", "/api/sound/upload", raw=b"RIFFxxxxWAVE", headers={"Content-Type": "audio/wav", "X-Name": "Mi%20timbre.wav"})
-        self.assertEqual(code, 200, body)
-        data = json.loads(body)
-        self.assertEqual(data["file"], "Mi timbre.wav")
-        self.assertIn("Mi timbre.wav", data["files"])
-
-        code, body, _ = self.ask("POST", "/api/sounds/assign", {"kind": "alert", "file": "Mi timbre.wav"})
-        self.assertEqual(code, 200)
-        self.assertEqual(json.loads(body)["assigned"]["alert"], "Mi timbre.wav")
-        self.assertEqual(self.ask("GET", "/api/sound/Mi%20timbre.wav")[0], 200)
-
-        code, body, _ = self.ask("POST", "/api/sounds/delete", {"file": "Mi timbre.wav"})
-        self.assertEqual(code, 200)
-        data = json.loads(body)
-        self.assertEqual(data["files"], [])
-        self.assertEqual(data["assigned"], {})
-
-    def test_sound_with_extension_peligrosa_o_route(self):
-        for name in ("virus.exe", "script.ps1", "sin_extension"):
-            code, _, _ = self.ask("POST", "/api/sound/upload", raw=b"abc", headers={"Content-Type": "audio/wav", "X-Name": name})
-            self.assertEqual(code, 400, name)
-
-        code, body, _ = self.ask("POST", "/api/sound/upload", raw=b"abc", headers={"Content-Type": "audio/wav", "X-Name": "..%2F..%2Fsalida.wav"})
-        self.assertEqual(code, 200)
-        self.assertEqual(json.loads(body)["file"], "salida.wav")
-        self.assertTrue((Path(Config.DATA) / "sounds" / "salida.wav").exists())
-        self.assertFalse((Path(Config.DATA).parent / "salida.wav").exists())
-
-    def test_sound_demasiado_large(self):
-        notices = self.brain.modules.get("notices")
-
-        with self.assertRaises(ValueError):
-            notices.save_sound("a.wav", b"x" * (3 * 1024 * 1024 + 1))
-
-        with self.assertRaises(ValueError):
-            notices.save_sound("a.wav", b"")
-
-    def test_upload_sound_remote_requiere_session(self):
-        self.access.set_password("una-clave-larga")
-        code, _, _ = self.ask("POST", "/api/sound/upload", raw=b"abc", host=REMOTE_HOST, headers={"Content-Type": "audio/wav", "X-Name": "a.wav"})
-        self.assertEqual(code, 401)
-
+        self.assertIn(b'"version"', body)
 
 class TestDesktop(CaseBrain):
     def test_instance_unica(self):
@@ -351,7 +166,6 @@ class TestDesktop(CaseBrain):
 
         a = read_arguments(["--desktop", "--background"])
         self.assertTrue(a.desktop and a.background)
-        self.assertTrue(read_arguments(["--configure-access"]).configure_access)
         self.assertEqual(read_arguments(["--lang", "es"]).lang, "es")
         self.assertIsNone(read_arguments([]).lang)
 
@@ -366,7 +180,7 @@ class TestDesktop(CaseBrain):
             i18n.reset()
 
     def test_version(self):
-        self.assertEqual(Config.VERSION, "2.1.0")
+        self.assertEqual(Config.VERSION, "2.2.0")
 
 
 class TestPackage(unittest.TestCase):
@@ -418,27 +232,6 @@ class TestPackage(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-
-
-class TestSelfTest(CaseBrain):
-    def setUp(self):
-        super().setUp()
-        self.server = ThreadingHTTPServer(("127.0.0.1", 0), create_handler(self.brain, Access(Path(Config.DATA) / "access.json")))
-        self.port = self.server.server_address[1]
-        threading.Thread(target=lambda: self.server.serve_forever(poll_interval=0.02), daemon=True).start()
-
-    def tearDown(self):
-        self.server.shutdown()
-        self.server.server_close()
-        super().tearDown()
-
-    def test_test_local_correct_y_reason_si_falla(self):
-        from brain.desktop.remote_access import try_local
-
-        Access(Path(Config.DATA) / "access.json").set_password("una-clave-larga")
-        self.assertEqual(try_local(self.port, REMOTE_HOST), "")
-        self.assertIn("code 403", try_local(self.port, "not-tailscale.example.com"))
-        self.assertIn("is not responding", try_local(1, REMOTE_HOST))
 
 
 class TestShutdownClean(CaseBrain):
@@ -587,8 +380,7 @@ class TestShutdownClean(CaseBrain):
                 mock.patch.object(app.window, "open_window", return_value=process), \
                 mock.patch.object(app.window, "has_window", return_value=False), \
                 mock.patch.object(app.window, "bring_to_front", return_value=False), \
-                mock.patch.object(app.window, "close") as close, \
-                mock.patch.object(app, "_republish_access"):
+                mock.patch.object(app.window, "close") as close:
             thread = threading.Thread(target=lambda: result.setdefault("code", app.execute(self.brain, 8765)), daemon=True)
             thread.start()
             time.sleep(1.5)

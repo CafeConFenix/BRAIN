@@ -6,7 +6,7 @@ on:
       version:
         description: "Release version (must match brain/core/config.py)"
         required: true
-        default: "2.1.0"
+        default: "2.2.0"
         type: string
 
 jobs:
@@ -66,7 +66,7 @@ jobs:
           tag_name: v${{ inputs.version }}
           target_commitish: ${{ github.sha }}
           name: BRAIN v${{ inputs.version }}
-          body_path: .github/releases/v2.1.0.md
+          body_path: .github/releases/v${{ inputs.version }}.md
           draft: false
           prerelease: false
           make_latest: true

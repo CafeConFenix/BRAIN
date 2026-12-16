@@ -6,6 +6,8 @@ All relevant BRAIN changes are documented in this file.
 
 ## Unreleased
 
+## [2.2.0] - 2026-12-17
+
 ### Added
 
 * Smart Life / Tuya Cloud connection in Settings, including device discovery and on/off control for compatible lights; brightness is available when the device reports a supported datapoint.

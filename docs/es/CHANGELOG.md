@@ -6,6 +6,8 @@ Todos los cambios relevantes de BRAIN se documentan en este archivo.
 
 ## Sin publicar
 
+## [2.2.0] - 2026-12-17
+
 ### Añadido
 
 * Conexión con Smart Life / Tuya Cloud desde Ajustes, descubrimiento y control de encendido de luces compatibles; el brillo funciona cuando el dispositivo publica un datapoint compatible.

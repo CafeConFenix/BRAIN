@@ -123,14 +123,6 @@ class TestDevicesHidden(CaseWeb):
         r = self.brain.tools.execute("turn_on", {"device": "bedroom light"})
         self.assertEqual(r["done_at"], ["Bedroom light"])
 
-    def test_the_device_oculto_sigue_in_the_list_of_elegir_from_remote(self):
-        cookie = self.remote_session()
-        self.assertEqual(self.ask("POST", "/api/config/devices/save", {"hidden": ["light.kitchen"]}, host=REMOTE_HOST, cookie=cookie)[0], 200)
-        code, data = self.ask("GET", "/api/config/devices", host=REMOTE_HOST, cookie=cookie)
-        self.assertEqual(code, 200)
-        self.assertEqual(data["hidden"], 1)
-
-
 class TestAssistant(CaseWeb):
     def test_state_y_first_time(self):
         code, e = self.ask("GET", "/api/config/state")
@@ -146,12 +138,6 @@ class TestAssistant(CaseWeb):
         self.assertTrue(c.config_state()["first_time"])
         self.ask("POST", "/api/config/skip")
         self.assertFalse(c.config_state()["first_time"])
-
-    def test_only_from_the_computer_of_home(self):
-        cookie = self.remote_session()
-
-        for method, path in (("GET", "/api/config/state"), ("GET", "/api/config/energy"), ("POST", "/api/config/ha/save"), ("POST", "/api/config/energy/save"), ("POST", "/api/config/skip")):
-            self.assertEqual(self.ask(method, path, {}, host=REMOTE_HOST, cookie=cookie)[0], 403, path)
 
     def test_save_home_assistant(self):
         save_config("", "")

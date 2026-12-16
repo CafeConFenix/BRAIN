@@ -313,7 +313,7 @@ class TestBackups(CaseBrain):
         self.assertIsNone(system.backup_if_due())
 
 
-class TestDocuments(CaseBrain):
+class TestDocuments(WebServerMixin, CaseBrain):
     def ask(self, method, path, body=None):
         con = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
         headers = {"Content-Type": "application/json", "Host": f"127.0.0.1:{self.port}"}

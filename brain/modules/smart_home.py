@@ -432,6 +432,9 @@ class SmartHome(ModuleBase):
         ready to return to the AI.
         """
 
+        if not self.connected():
+            return [], {"error": t("The smart home is not connected yet. Run CONFIGURE_SMART_HOME.bat to connect BRAIN to Home Assistant.")}
+
         try:
             devices, plural = self.search(text, domains)
         except (HomeAssistantError, TuyaError) as e:

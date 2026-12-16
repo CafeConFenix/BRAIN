@@ -11,7 +11,11 @@ from brain.web.server import create_handler
 from tests.helpers import CaseBrain, FakeHomeAssistant, WebServerMixin, energy_sensors
 
 
-class CaseNotices(CaseBrain):
+class CaseNotices(WebServerMixin, CaseBrain):
+    def setUp(self):
+        super().setUp()
+        self.notices = self.brain.modules.get("notices")
+
     def ask(self, method, path, body=None, raw=False):
         con = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
         headers = {"Content-Type": "application/json", "Host": f"127.0.0.1:{self.port}"}
@@ -22,7 +26,8 @@ class CaseNotices(CaseBrain):
         return r.status, (data if raw else json.loads(data.decode("utf-8")))
 
     def test_list_marks_read_and_serves_the_sound(self):
-        self.sound()
+        notices = self.brain.modules.get("notices")
+        notices.save_sound("bell.wav", b"RIFFxxxxWAVE")
         self.notices.assign_sound("info", "bell.wav")
         self.notices.configure(dnd_from="ninguno")
         self.notices.notify("Hola", "web")
