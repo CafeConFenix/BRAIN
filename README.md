@@ -8,7 +8,7 @@
 
 [![Version](https://img.shields.io/badge/version-2.2.0-5CC8C0?style=for-the-badge)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-MIT-F6BE55?style=for-the-badge)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-432%20passed%2C%2010%20skipped-2EA043?style=for-the-badge)](tests)
+[![Tests](https://img.shields.io/badge/tests-390%20passed%2C%2010%20skipped-2EA043?style=for-the-badge)](tests)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-0F1722?style=for-the-badge)](#-one-click-install-on-windows)
 [![Python](https://img.shields.io/badge/python-3.9%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![Core dependencies](https://img.shields.io/badge/pip%20dependencies-0-success?style=for-the-badge)](#-requirements--modules)
@@ -114,7 +114,7 @@ Hardware: any PC that can run a 4B model works (8 GB RAM); a 12 GB+ NVIDIA GPU u
 
 No terminal, no `pip`, no config files.
 
-**Release status:** the [v2.2.0 Windows installer is being built by GitHub Actions](https://github.com/CafeConFenix/BRAIN/releases). CI successfully built and published it and passed the automated test suite. It has not yet been manually smoke-tested on a separate Windows PC. If you prefer to install from source, download the repository ZIP, extract it and run `INSTALAR.bat`.
+**Release status:** the [v2.2.0 release](https://github.com/CafeConFenix/BRAIN/releases) will appear after its GitHub Actions workflow passes the Windows test suite and builds the installer. If you prefer to install from source, download the repository ZIP, extract it and run `INSTALAR.bat`.
 
 1. **Download** the repo as ZIP and extract it (don't run from inside the ZIP).
 2. **Double-click `INSTALAR.bat`.** It installs Python and Ollama if missing, measures your PC, downloads the best model that fits and creates the **BRAIN** icon on your desktop and Start menu (with the logo), set to start with Windows.
