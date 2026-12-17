@@ -1,5 +1,6 @@
 import http.client
 import json
+from pathlib import Path
 import threading
 import unittest
 from http.server import ThreadingHTTPServer
@@ -156,6 +157,12 @@ class TestWeb(CaseBrain):
         handler.server = self.server
 
         self.assertIsNone(handler._mode())
+
+    def test_docker_compose_keeps_web_port_on_loopback(self):
+        compose = (Path(__file__).resolve().parents[1] / "docker-compose.yml").read_text(encoding="utf-8")
+        self.assertIn('"127.0.0.1:8765:8765"', compose)
+        self.assertIn("BRAIN_TRUSTED_CLIENTS=172.30.240.1", compose)
+        self.assertNotIn('"8765:8765"', compose)
 
     def test_rechaza_other_hosts_contra_dns_rebinding(self):
         code, _ = self.req("GET", "/api/summary", headers={"Host": "malvado.example.com"})
