@@ -139,8 +139,8 @@ class TestWeb(CaseBrain):
         self.assertTrue(Access.is_local_client("::1"))
         self.assertFalse(Access.is_local_client("192.0.2.25"))
 
-        with patch.dict("os.environ", {"BRAIN_TRUSTED_CLIENTS": "172.30.0.1"}):
-            self.assertTrue(Access.is_local_client("172.30.0.1"))
+        with patch.dict("os.environ", {"BRAIN_TRUSTED_CLIENTS": "172.30.240.1"}):
+            self.assertTrue(Access.is_local_client("172.30.240.1"))
             self.assertFalse(Access.is_local_client("172.30.0.2"))
 
     def test_host_header_alone_cannot_make_remote_peer_local(self):
