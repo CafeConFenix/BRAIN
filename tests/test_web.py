@@ -6,6 +6,8 @@ from http.server import ThreadingHTTPServer
 
 from tests.helpers import CaseBrain, call, text
 from brain.web.server import create_handler
+from brain.web.access import Access
+from unittest.mock import patch
 
 
 class TestWeb(CaseBrain):
@@ -130,6 +132,30 @@ class TestWeb(CaseBrain):
         self.req("POST", "/api/clear", {})
 
         self.assertEqual(json.loads(self.req("GET", "/api/history")[1])["messages"], [])
+
+    def test_client_ip_must_be_loopback_or_explicitly_trusted(self):
+        self.assertTrue(Access.is_local_client("127.0.0.1"))
+        self.assertTrue(Access.is_local_client("::1"))
+        self.assertFalse(Access.is_local_client("192.0.2.25"))
+
+        with patch.dict("os.environ", {"BRAIN_TRUSTED_CLIENTS": "172.30.0.1"}):
+            self.assertTrue(Access.is_local_client("172.30.0.1"))
+            self.assertFalse(Access.is_local_client("172.30.0.2"))
+
+    def test_host_header_alone_cannot_make_remote_peer_local(self):
+        class FakeAccess:
+            def is_local_client(self, address):
+                return False
+
+            def is_local(self, host, port):
+                return True
+
+        handler = object.__new__(create_handler(self.brain, access=FakeAccess()))
+        handler.client_address = ("192.0.2.25", 50000)
+        handler.headers = {"Host": f"127.0.0.1:{self.port}"}
+        handler.server = self.server
+
+        self.assertIsNone(handler._mode())
 
     def test_rechaza_other_hosts_contra_dns_rebinding(self):
         code, _ = self.req("GET", "/api/summary", headers={"Host": "malvado.example.com"})
