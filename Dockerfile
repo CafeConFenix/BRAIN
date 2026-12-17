@@ -17,8 +17,8 @@ COPY main.py pyproject.toml ./
 ENV BRAIN_DATA=/data
 VOLUME ["/data"]
 
-# Only reachable from inside the Docker network by default; map the port
-# in docker-compose.yml (or `docker run -p`) to reach it from your LAN.
+# The application listens inside the container. docker-compose.yml publishes
+# it on host loopback only; do not expose this port directly to an untrusted LAN.
 ENV BRAIN_HOST=0.0.0.0
 EXPOSE 8765
 
