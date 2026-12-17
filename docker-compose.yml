@@ -26,14 +26,12 @@ services:
       # Uncomment to use a specific model instead of BRAIN's automatic pick
       # (pull it first: docker compose exec ollama ollama pull qwen3:4b):
       # - BRAIN_MODEL=qwen3:4b
+      # Docker host traffic reaches the container through this private gateway.
+      - BRAIN_TRUSTED_CLIENTS=172.30.240.1
     volumes:
       - brain_data:/data
     ports:
       - "127.0.0.1:8765:8765"
-    environment:
-      # Docker forwards host-local browser traffic through this bridge gateway.
-      # Only that gateway is trusted; the published port remains loopback-only.
-      - BRAIN_TRUSTED_CLIENTS=172.30.240.1
     networks:
       brain_net:
         ipv4_address: 172.30.240.2
