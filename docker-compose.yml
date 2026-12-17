@@ -6,7 +6,7 @@ services:
     restart: unless-stopped
     networks:
       brain_net:
-        ipv4_address: 172.30.0.3
+        ipv4_address: 172.30.240.3
     # Uncomment to use an NVIDIA GPU (needs the nvidia-container-toolkit
     # installed on the host):
     # deploy:
@@ -33,10 +33,10 @@ services:
     environment:
       # Docker forwards host-local browser traffic through this bridge gateway.
       # Only that gateway is trusted; the published port remains loopback-only.
-      - BRAIN_TRUSTED_CLIENTS=172.30.0.1
+      - BRAIN_TRUSTED_CLIENTS=172.30.240.1
     networks:
       brain_net:
-        ipv4_address: 172.30.0.2
+        ipv4_address: 172.30.240.2
     restart: unless-stopped
 
 networks:
@@ -44,8 +44,8 @@ networks:
     driver: bridge
     ipam:
       config:
-        - subnet: 172.30.0.0/24
-          gateway: 172.30.0.1
+        - subnet: 172.30.240.0/24
+          gateway: 172.30.240.1
 
 volumes:
   ollama_data:
