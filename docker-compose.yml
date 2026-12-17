@@ -4,6 +4,9 @@ services:
     volumes:
       - ollama_data:/root/.ollama
     restart: unless-stopped
+    networks:
+      brain_net:
+        ipv4_address: 172.30.240.3
     # Uncomment to use an NVIDIA GPU (needs the nvidia-container-toolkit
     # installed on the host):
     # deploy:
@@ -23,11 +26,24 @@ services:
       # Uncomment to use a specific model instead of BRAIN's automatic pick
       # (pull it first: docker compose exec ollama ollama pull qwen3:4b):
       # - BRAIN_MODEL=qwen3:4b
+      # Docker host traffic reaches the container through this private gateway.
+      - BRAIN_TRUSTED_CLIENTS=172.30.240.1
     volumes:
       - brain_data:/data
     ports:
-      - "8765:8765"
+      - "127.0.0.1:8765:8765"
+    networks:
+      brain_net:
+        ipv4_address: 172.30.240.2
     restart: unless-stopped
+
+networks:
+  brain_net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.240.0/24
+          gateway: 172.30.240.1
 
 volumes:
   ollama_data:

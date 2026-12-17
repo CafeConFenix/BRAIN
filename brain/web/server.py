@@ -553,7 +553,14 @@ def create_handler(brain, access=None, on_show=None, actions=None, settings=None
             return self.headers.get("Host", "")
 
         def _mode(self):
-            """Only accept requests addressed to this computer; remote access is disabled."""
+            """Accept only loopback clients or explicitly trusted local gateways.
+
+            The Host header is attacker-controlled, so it is checked only after
+            validating the actual TCP peer address.
+            """
+
+            if not access.is_local_client(self.client_address[0]):
+                return None
 
             host = self._host()
 
