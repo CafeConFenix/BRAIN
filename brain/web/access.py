@@ -10,6 +10,7 @@ Standard library only: PBKDF2 for the password and HMAC for the cookies.
 """
 
 import hashlib
+import ipaddress
 import hmac
 import json
 import os
@@ -179,6 +180,32 @@ class Access:
     # ----------------------------------------------------------
     # Which entry points are accepted
     # ----------------------------------------------------------
+
+    @staticmethod
+    def is_local_client(address: str) -> bool:
+        """Accept loopback clients and explicitly trusted Docker bridge gateways.
+
+        Host headers are supplied by the requester and must never establish
+        that a connection is local on their own.
+        """
+
+        try:
+            client = ipaddress.ip_address(str(address).split("%", 1)[0])
+        except ValueError:
+            return False
+
+        if getattr(client, "ipv4_mapped", None):
+            client = client.ipv4_mapped
+
+        if client.is_loopback:
+            return True
+
+        trusted = {
+            value.strip()
+            for value in os.environ.get("BRAIN_TRUSTED_CLIENTS", "").split(",")
+            if value.strip()
+        }
+        return str(client) in trusted
 
     @staticmethod
     def is_local(host: str, port: int) -> bool:
