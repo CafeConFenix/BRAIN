@@ -4,6 +4,9 @@ services:
     volumes:
       - ollama_data:/root/.ollama
     restart: unless-stopped
+    networks:
+      brain_net:
+        ipv4_address: 172.30.0.3
     # Uncomment to use an NVIDIA GPU (needs the nvidia-container-toolkit
     # installed on the host):
     # deploy:
@@ -26,8 +29,23 @@ services:
     volumes:
       - brain_data:/data
     ports:
-      - "8765:8765"
+      - "127.0.0.1:8765:8765"
+    environment:
+      # Docker forwards host-local browser traffic through this bridge gateway.
+      # Only that gateway is trusted; the published port remains loopback-only.
+      - BRAIN_TRUSTED_CLIENTS=172.30.0.1
+    networks:
+      brain_net:
+        ipv4_address: 172.30.0.2
     restart: unless-stopped
+
+networks:
+  brain_net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+          gateway: 172.30.0.1
 
 volumes:
   ollama_data:
