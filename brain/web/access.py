@@ -1,12 +1,11 @@
 """
-Protected access to BRAIN from outside the computer (phone or another PC).
+Local access controls for BRAIN's web interface.
 
-BRAIN's window on the computer itself comes in through 127.0.0.1 and does
-not ask for a password. Any other entry point (for example, Tailscale's
-private address, "name.tailXXXX.ts.net") requires a password and, once
-entered, it is saved in a signed cookie that expires after 30 days.
+The actual TCP peer must be loopback or an explicitly trusted local gateway.
+The HTTP Host header alone is never sufficient to establish local access.
+Remote access is disabled in this release.
 
-Standard library only: PBKDF2 for the password and HMAC for the cookies.
+Standard library only.
 """
 
 import hashlib
