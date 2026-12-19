@@ -276,27 +276,29 @@ class Inventory(ModuleBase):
         if not name:
             raise ValueError(t("The name of the staple is missing."))
 
-        staples = self.staples()
+        with self.lock():
+            staples = self.staples()
 
-        if normalize(name) not in {normalize(b) for b in staples}:
-            staples.append(name)
-            self.save_section("staples", staples)
+            if normalize(name) not in {normalize(b) for b in staples}:
+                staples.append(name)
+                self.save_section("staples", staples)
 
-        return staples
+            return staples
 
     def remove_staple(self, name):
         key = normalize(name)
 
-        staples = self.staples()
+        with self.lock():
+            staples = self.staples()
 
-        remaining = [b for b in staples if normalize(b) != key]
+            remaining = [b for b in staples if normalize(b) != key]
 
-        if len(remaining) == len(staples):
-            raise ValueError(t("'{0}' is not among the household staples.", name))
+            if len(remaining) == len(staples):
+                raise ValueError(t("'{0}' is not among the household staples.", name))
 
-        self.save_section("staples", remaining)
+            self.save_section("staples", remaining)
 
-        return remaining
+            return remaining
 
     def ingredients_to_cook(self):
         """Everything available to cook with: food in the inventory + household staples."""
@@ -344,27 +346,28 @@ class Inventory(ModuleBase):
 
         location = self.normalize_location(location)
 
-        existing = self.get_section(location)
+        with self.lock():
+            existing = self.get_section(location)
 
-        index = {normalize(p.get("name", "")): p for p in existing}
+            index = {normalize(p.get("name", "")): p for p in existing}
 
-        added = []
+            added = []
 
-        for name, quantity in products:
-            key = normalize(name)
+            for name, quantity in products:
+                key = normalize(name)
 
-            if key in index:
-                index[key]["quantity"] = index[key].get("quantity", 0) + quantity
-            else:
-                new = {"name": str(name).strip(), "quantity": quantity}
-                existing.append(new)
-                index[key] = new
+                if key in index:
+                    index[key]["quantity"] = index[key].get("quantity", 0) + quantity
+                else:
+                    new = {"name": str(name).strip(), "quantity": quantity}
+                    existing.append(new)
+                    index[key] = new
 
-            added.append({"name": index[key]["name"], "total_quantity": index[key]["quantity"]})
+                added.append({"name": index[key]["name"], "total_quantity": index[key]["quantity"]})
 
-        self.save_section(location, existing)
+            self.save_section(location, existing)
 
-        return {"location": location, "added": added}
+            return {"location": location, "added": added}
 
     def everything(self):
         """Every product as a flat list [{location, name, quantity}]."""
@@ -400,29 +403,30 @@ class Inventory(ModuleBase):
         if quantity == int(quantity):
             quantity = int(quantity)
 
-        products = self.get_section(location)
+        with self.lock():
+            products = self.get_section(location)
 
-        for product in products:
-            if normalize(product.get("name", "")) == normalize(name):
-                product["quantity"] = product.get("quantity", 0) + quantity
+            for product in products:
+                if normalize(product.get("name", "")) == normalize(name):
+                    product["quantity"] = product.get("quantity", 0) + quantity
 
-                if expires:
-                    product["expires"] = expires
+                    if expires:
+                        product["expires"] = expires
 
-                self.save_section(location, products)
+                    self.save_section(location, products)
 
-                return {**product, "location": location}
+                    return {**product, "location": location}
 
-        new = {"name": str(name).strip(), "quantity": quantity}
+            new = {"name": str(name).strip(), "quantity": quantity}
 
-        if expires:
-            new["expires"] = expires
+            if expires:
+                new["expires"] = expires
 
-        products.append(new)
+            products.append(new)
 
-        self.save_section(location, products)
+            self.save_section(location, products)
 
-        return {**new, "location": location}
+            return {**new, "location": location}
 
     def _matches(self, key, product):
         """Exact name, or "milk" finds "Whole milk Brand"."""
@@ -446,30 +450,31 @@ class Inventory(ModuleBase):
 
         key = normalize(name)
 
-        for place in locations:
-            products = self.get_section(place)
+        with self.lock():
+            for place in locations:
+                products = self.get_section(place)
 
-            for product in products:
-                if not self._matches(key, product):
-                    continue
+                for product in products:
+                    if not self._matches(key, product):
+                        continue
 
-                remaining = product.get("quantity", 0) - quantity
+                    remaining = product.get("quantity", 0) - quantity
 
-                if remaining <= 0:
-                    products.remove(product)
-                    remaining = 0
-                else:
-                    product["quantity"] = int(remaining) if remaining == int(remaining) else remaining
+                    if remaining <= 0:
+                        products.remove(product)
+                        remaining = 0
+                    else:
+                        product["quantity"] = int(remaining) if remaining == int(remaining) else remaining
 
-                self.save_section(place, products)
+                    self.save_section(place, products)
 
-                return {
-                    "name": product.get("name"),
-                    "location": place,
-                    "remaining_quantity": remaining,
-                }
+                    return {
+                        "name": product.get("name"),
+                        "location": place,
+                        "remaining_quantity": remaining,
+                    }
 
-        raise ValueError(t("I can't find '{0}' in the inventory.", name))
+            raise ValueError(t("I can't find '{0}' in the inventory.", name))
 
     def delete(self, name, location=None):
         """Remove a product completely (whatever the units). Returns the deleted products."""
@@ -480,19 +485,20 @@ class Inventory(ModuleBase):
 
         deleted = []
 
-        for place in places:
-            products = self.get_section(place)
+        with self.lock():
+            for place in places:
+                products = self.get_section(place)
 
-            remaining = []
+                remaining = []
 
-            for product in products:
-                if self._matches(key, product):
-                    deleted.append({**product, "location": place})
-                else:
-                    remaining.append(product)
+                for product in products:
+                    if self._matches(key, product):
+                        deleted.append({**product, "location": place})
+                    else:
+                        remaining.append(product)
 
-            if len(remaining) != len(products):
-                self.save_section(place, remaining)
+                if len(remaining) != len(products):
+                    self.save_section(place, remaining)
 
         if not deleted:
             raise ValueError(t("I can't find '{0}' in the inventory.", name))
@@ -506,9 +512,10 @@ class Inventory(ModuleBase):
 
         total = 0
 
-        for place in places:
-            total += len(self.get_section(place))
-            self.save_section(place, [])
+        with self.lock():
+            for place in places:
+                total += len(self.get_section(place))
+                self.save_section(place, [])
 
         return total
 
@@ -548,22 +555,23 @@ class Inventory(ModuleBase):
         key = normalize(name)
         changed = []
 
-        for place in LOCATIONS:
-            products = self.get_section(place)
-            touched = False
+        with self.lock():
+            for place in LOCATIONS:
+                products = self.get_section(place)
+                touched = False
 
-            for product in products:
-                if self._matches(key, product):
-                    if date:
-                        product["expires"] = date
-                    else:
-                        product.pop("expires", None)
+                for product in products:
+                    if self._matches(key, product):
+                        if date:
+                            product["expires"] = date
+                        else:
+                            product.pop("expires", None)
 
-                    changed.append({"name": product["name"], "location": place, "expires": date})
-                    touched = True
+                        changed.append({"name": product["name"], "location": place, "expires": date})
+                        touched = True
 
-            if touched:
-                self.save_section(place, products)
+                if touched:
+                    self.save_section(place, products)
 
         if not changed:
             raise ValueError(t("I don't have '{0}' at home.", name))
@@ -606,14 +614,15 @@ class Inventory(ModuleBase):
         if not items:
             return None
 
-        data = self.data.read_module(self.name)
-        today = Date.today().isoformat()
+        with self.lock():
+            data = self.data.read_module(self.name)
+            today = Date.today().isoformat()
 
-        if data.get("_expiries_notified") == today:
-            return None
+            if data.get("_expiries_notified") == today:
+                return None
 
-        data["_expiries_notified"] = today
-        self.data.save_module(self.name, data)
+            data["_expiries_notified"] = today
+            self.data.save_module(self.name, data)
 
         def phrase(p):
             if p["days"] < 0:

@@ -98,22 +98,23 @@ class Expenses(ModuleBase):
     name = "expenses"
 
     def add(self, amount, description="", category="", date=None) -> dict:
-        records = self.get_section("expenses")
-        description = str(description or "").strip()[:80]
+        with self.lock():
+            records = self.get_section("expenses")
+            description = str(description or "").strip()[:80]
 
-        expense = {
-            "id": max([g.get("id", 0) for g in records] + [0]) + 1,
-            "date": validate_date(date),
-            "amount": _amount(amount),
-            "category": _category(category, description),
-            "description": description,
-        }
+            expense = {
+                "id": max([g.get("id", 0) for g in records] + [0]) + 1,
+                "date": validate_date(date),
+                "amount": _amount(amount),
+                "category": _category(category, description),
+                "description": description,
+            }
 
-        records.append(expense)
-        self.save_section("expenses", records)
-        self._warn_budget(expense["date"][:7])
+            records.append(expense)
+            self.save_section("expenses", records)
+            self._warn_budget(expense["date"][:7])
 
-        return expense
+            return expense
 
     # ------------------------------------------------------------------
     # Monthly budget
@@ -129,40 +130,41 @@ class Expenses(ModuleBase):
     def configure_budget(self, total=None, category="", limit=None) -> dict:
         """Set the total monthly budget and/or the limit of a category. 0 removes it."""
 
-        config = self.budget()
-        categories = dict(config.get("categories") or {})
+        with self.lock():
+            config = self.budget()
+            categories = dict(config.get("categories") or {})
 
-        if total not in (None, ""):
-            try:
-                value = float(str(total).replace(",", ".")) if not isinstance(total, (int, float)) else float(total)
-            except ValueError:
-                raise ValueError(t("I do not understand the budget '{0}'. Write an amount in euros, for example 900.", total)) from None
+            if total not in (None, ""):
+                try:
+                    value = float(str(total).replace(",", ".")) if not isinstance(total, (int, float)) else float(total)
+                except ValueError:
+                    raise ValueError(t("I do not understand the budget '{0}'. Write an amount in euros, for example 900.", total)) from None
 
-            if value < 0:
-                raise ValueError(t("The budget cannot be negative."))
+                if value < 0:
+                    raise ValueError(t("The budget cannot be negative."))
 
-            if value == 0:
-                config.pop("total", None)
-            else:
-                config["total"] = round(value, 2)
+                if value == 0:
+                    config.pop("total", None)
+                else:
+                    config["total"] = round(value, 2)
 
-        if category:
-            name = _category(category, category)
+            if category:
+                name = _category(category, category)
 
-            if limit in (None, ""):
-                raise ValueError(t("Give the limit of that category in euros."))
+                if limit in (None, ""):
+                    raise ValueError(t("Give the limit of that category in euros."))
 
-            value = _amount(limit) if str(limit).strip() not in ("0", "0.0") else 0
+                value = _amount(limit) if str(limit).strip() not in ("0", "0.0") else 0
 
-            if value == 0:
-                categories.pop(name, None)
-            else:
-                categories[name] = value
+                if value == 0:
+                    categories.pop(name, None)
+                else:
+                    categories[name] = value
 
-        config["categories"] = categories
-        self.save_section("budget", [config])
+            config["categories"] = categories
+            self.save_section("budget", [config])
 
-        return config
+            return config
 
     @staticmethod
     def _level(spent, limit) -> str:
@@ -267,25 +269,26 @@ class Expenses(ModuleBase):
         }
 
     def delete(self, expense_id) -> dict:
-        records = self.get_section("expenses")
+        with self.lock():
+            records = self.get_section("expenses")
 
-        if not records:
-            raise ValueError(t("There are no recorded expenses."))
+            if not records:
+                raise ValueError(t("There are no recorded expenses."))
 
-        if normalize(str(expense_id)) in ("last", "ultimo", ""):
-            goal = max(records, key=lambda g: g.get("id", 0))
-        else:
-            try:
-                number = int(expense_id)
-            except (TypeError, ValueError):
-                raise ValueError(t("Give the number of the expense (or 'last').")) from None
+            if normalize(str(expense_id)) in ("last", "ultimo", ""):
+                goal = max(records, key=lambda g: g.get("id", 0))
+            else:
+                try:
+                    number = int(expense_id)
+                except (TypeError, ValueError):
+                    raise ValueError(t("Give the number of the expense (or 'last').")) from None
 
-            goal = next((g for g in records if g.get("id") == number), None)
+                goal = next((g for g in records if g.get("id") == number), None)
 
-            if goal is None:
-                raise ValueError(t("There is no expense number {0}.", number))
+                if goal is None:
+                    raise ValueError(t("There is no expense number {0}.", number))
 
-        records.remove(goal)
-        self.save_section("expenses", records)
+            records.remove(goal)
+            self.save_section("expenses", records)
 
-        return goal
+            return goal

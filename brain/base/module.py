@@ -39,6 +39,20 @@ class ModuleBase:
 
         self.data.save_module(self.name, data)
 
+    def lock(self):
+        """
+        Guards a get_section(...)/save_section(...) pair that edits
+        existing records, so two requests arriving at nearly the same
+        time can't each save over the other's change:
+
+            with self.lock():
+                items = self.get_section("items")
+                ...
+                self.save_section("items", items)
+        """
+
+        return self.data.lock()
+
     def sections(self):
         """Returns the module's section names."""
 

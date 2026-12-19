@@ -6,6 +6,16 @@ Todos los cambios relevantes de BRAIN se documentan en este archivo.
 
 ## Sin publicar
 
+## [2.3.0] - 2026-12-18
+
+### Arreglado
+
+* **Concurrencia: cambios perdidos con peticiones simultáneas.** El servidor web atiende las peticiones en hilos separados, pero los datos de cada módulo se leían, modificaban y guardaban sin ningún bloqueo, así que dos ediciones casi simultáneas (por ejemplo, dos móviles añadiendo algo a la lista de la compra a la vez) podían sobrescribirse entre sí sin avisar. Ahora cada módulo serializa sus operaciones de lectura-modificación-escritura con un bloqueo propio; la lista de la compra, la despensa/inventario y los gastos (los módulos con más tráfico) ya lo usan, comprobado con una prueba de escrituras concurrentes y la batería completa de tests (403 tests, todos correctos).
+
+### Cambiado
+
+* `DataManager` ahora guarda en caché el contenido ya interpretado de cada archivo de módulo, según su fecha de modificación, para que las consultas frecuentes (por ejemplo, el resumen del panel que se actualiza periódicamente) no vuelvan a leer y analizar el mismo JSON sin cambios en cada petición.
+
 ## [2.2.0] - 2026-12-17
 
 ### Añadido

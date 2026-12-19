@@ -6,6 +6,16 @@ All relevant BRAIN changes are documented in this file.
 
 ## Unreleased
 
+## [2.3.0] - 2026-12-18
+
+### Fixed
+
+* **Concurrency: lost updates under simultaneous requests.** The web server handles requests on separate threads, but module data was read, modified and saved back with no locking, so two near-simultaneous edits (e.g. two phones adding to the shopping list at once) could silently overwrite one another. Every module now serializes its read-modify-write operations with a per-module lock; the shopping list, pantry/inventory and expenses modules (the highest-traffic ones) have been updated to use it, verified with a concurrent-write stress test plus the full test suite (403 tests, all passing).
+
+### Changed
+
+* `DataManager` now caches each module file's parsed contents, keyed by its last-modified time, so frequent polling (e.g. the dashboard's periodic summary refresh) no longer re-reads and re-parses unchanged JSON on every request.
+
 ## [2.2.0] - 2026-12-17
 
 ### Added

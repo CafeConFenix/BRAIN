@@ -1,6 +1,7 @@
 import json
 import os
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -45,6 +46,18 @@ class DataManager:
     def __init__(self):
         migrate.run(self.base)
 
+        # Each module keeps its own DataManager (see ModuleBase), so one
+        # lock per instance is enough: it only needs to keep two requests
+        # touching the SAME module's file (e.g. two quick chat replies, or
+        # the web UI and the scheduler both writing at once) from reading
+        # the same old content and each saving over the other's change.
+        self._lock = threading.RLock()
+
+        # Tiny read cache keyed by the file's own mtime: build_summary()/
+        # build_state() re-read several modules' files on every poll (every
+        # 1.5-15s), and most of the time nothing changed between polls.
+        self._cache = {}
+
     @property
     def base(self):
         return Path(Config.DATA)
@@ -73,6 +86,10 @@ class DataManager:
 
             _retry(lambda: os.replace(tmp_dir, path))
 
+            # The write changed the file's mtime, so the next _read() must
+            # not reuse whatever was cached under the old one.
+            self._cache.pop(path, None)
+
         except BaseException:
             try:
                 os.unlink(tmp_dir)
@@ -82,8 +99,16 @@ class DataManager:
             raise
 
     def _read(self, path: Path, default):
-        if not path.exists():
+        try:
+            stamp = path.stat().st_mtime_ns
+        except OSError:
+            self._cache.pop(path, None)
             return default
+
+        cached = self._cache.get(path)
+
+        if cached is not None and cached[0] == stamp:
+            return json.loads(cached[1]) if cached[1] is not None else default
 
         try:
             def read_file():
@@ -93,9 +118,15 @@ class DataManager:
             content = _retry(read_file)
 
             if not content.strip():
+                self._cache[path] = (stamp, None)
                 return default
 
-            return json.loads(content)
+            data = json.loads(content)
+            # Cache the raw JSON text, not the parsed object: callers are
+            # free to mutate what we return without corrupting the cache.
+            self._cache[path] = (stamp, content)
+
+            return data
 
         except json.JSONDecodeError:
             backup = path.with_name(path.name + ".corrupt")
@@ -106,6 +137,8 @@ class DataManager:
                 pass
 
             print(t("[BRAIN] The file {0} was damaged. A copy was saved as {1}.", path.name, backup.name))
+
+            self._cache.pop(path, None)
 
             return default
 
@@ -145,15 +178,33 @@ class DataManager:
         path = self.base / module / f"{module}.json"
         self._write(path, data)
 
+    def lock(self):
+        """
+        Guards a read-modify-write cycle on this module's file.
+
+        Use it around any get_section(...)/save_section(...) pair that
+        edits existing records (mark done, delete, change quantity...), so
+        two requests arriving together can't both read the same old list
+        and each save over the other's change:
+
+            with module.data.lock():
+                items = module.get_section("shopping")
+                ...
+                module.save_section("shopping", items)
+        """
+
+        return self._lock
+
     def add_record(
         self,
         module: str,
         section: str,
         record: dict,
     ):
-        data = self.read_module(module)
+        with self._lock:
+            data = self.read_module(module)
 
-        data.setdefault(section, [])
-        data[section].append(record)
+            data.setdefault(section, [])
+            data[section].append(record)
 
-        self.save_module(module, data)
+            self.save_module(module, data)
