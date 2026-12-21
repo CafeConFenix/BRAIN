@@ -54,3 +54,16 @@ class TestEsPantry(CaseBrain):
 
         self.assertIn("caduca hoy", notice["message"])
         self.assertIn("Cosas que caducan pronto", notice["title"])
+
+    def test_shopping_suggestion_in_spanish(self):
+        from datetime import date, timedelta
+
+        shopping = self.brain.modules.get("shopping")
+
+        for days_ago in (20, 15, 10, 6):
+            shopping.add_record("history", {"product": "Leche", "quantity": 1, "date": (date.today() - timedelta(days=days_ago)).isoformat()})
+
+        texts = self.brain.modules.get("insights").suggestions_text()
+
+        self.assertIn("Sueles comprar Leche", texts[0])
+        self.assertIn("¿Lo añado a la lista de la compra?", texts[0])

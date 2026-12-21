@@ -20,18 +20,19 @@ class Profiles(ModuleBase):
         if not name:
             raise ValueError(t("Give the name of the person."))
 
-        people = self.items()
+        with self.lock():
+            people = self.items()
 
-        for p in people:
-            if normalize(p["name"]) == normalize(name):
-                return p
+            for p in people:
+                if normalize(p["name"]) == normalize(name):
+                    return p
 
-        if len(people) >= 12:
-            raise ValueError(t("There are already 12 people; delete one first."))
+            if len(people) >= 12:
+                raise ValueError(t("There are already 12 people; delete one first."))
 
-        new = {"name": name}
-        people.append(new)
-        self.save_section("people", people)
+            new = {"name": name}
+            people.append(new)
+            self.save_section("people", people)
 
         return new
 
@@ -45,7 +46,8 @@ class Profiles(ModuleBase):
         raise ValueError(t("I don't know '{0}' among the people in the household.", name))
 
     def delete(self, name) -> dict:
-        person = self.search(name)
-        self.save_section("people", [p for p in self.items() if p["name"] != person["name"]])
+        with self.lock():
+            person = self.search(name)
+            self.save_section("people", [p for p in self.items() if p["name"] != person["name"]])
 
         return person

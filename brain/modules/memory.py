@@ -39,15 +39,16 @@ class Memory(ModuleBase):
         if not text:
             raise ValueError(t("There is nothing to remember."))
 
-        existing = self.get_section(kind)
+        with self.lock():
+            existing = self.get_section(kind)
 
-        for record in existing:
-            if normalize(record.get("text", "")) == normalize(text):
-                return {**record, "kind": kind, "already_existed": True}
+            for record in existing:
+                if normalize(record.get("text", "")) == normalize(text):
+                    return {**record, "kind": kind, "already_existed": True}
 
-        record = {"text": text, "date": today()}
+            record = {"text": text, "date": today()}
 
-        self.add_record(kind, record)
+            self.add_record(kind, record)
 
         return {**record, "kind": kind}
 
@@ -67,14 +68,15 @@ class Memory(ModuleBase):
 
         deleted = []
 
-        for kind in TYPES:
-            records = self.get_section(kind)
+        with self.lock():
+            for kind in TYPES:
+                records = self.get_section(kind)
 
-            remaining = [r for r in records if key not in normalize(r.get("text", ""))]
+                remaining = [r for r in records if key not in normalize(r.get("text", ""))]
 
-            if len(remaining) != len(records):
-                deleted.extend(r for r in records if r not in remaining)
-                self.save_section(kind, remaining)
+                if len(remaining) != len(records):
+                    deleted.extend(r for r in records if r not in remaining)
+                    self.save_section(kind, remaining)
 
         if not deleted:
             raise ValueError(t("I cannot find any memory with '{0}'.", text))

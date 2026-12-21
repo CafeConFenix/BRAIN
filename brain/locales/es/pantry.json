@@ -32,5 +32,7 @@
   "I found no dishes. Use one line per dish, for example: 'monday lunch: Lentils | lentils, chorizo, carrot'.": "No he encontrado platos. Usa una línea por plato, por ejemplo: 'lunes comida: Lentejas | lentejas, chorizo, zanahoria'.",
   "There is no weekly menu yet. Ask me to prepare one.": "Todavía no hay menú semanal. Pídeme que prepare uno.",
   "'{0}' is not on the shopping list.": "'{0}' no está en la lista de la compra.",
-  "The date '{0}' is not valid. Use the format YYYY-MM-DD, for example 2026-08-10.": "La fecha '{0}' no es válida. Usa el formato AAAA-MM-DD, por ejemplo 2026-08-10."
+  "The date '{0}' is not valid. Use the format YYYY-MM-DD, for example 2026-08-10.": "La fecha '{0}' no es válida. Usa el formato AAAA-MM-DD, por ejemplo 2026-08-10.",
+  "You usually buy {0} about every {1} days; it has been {2}. Want me to add it to the shopping list?": "Sueles comprar {0} cada {1} días más o menos; han pasado {2}. ¿Lo añado a la lista de la compra?",
+  "I have no suggestions for now.": "Por ahora no tengo ninguna sugerencia."
 }

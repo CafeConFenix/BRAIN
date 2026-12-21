@@ -34,16 +34,17 @@ class Calendar(ModuleBase):
         return task
 
     def complete_task(self, title):
-        tasks = self.get_section("tasks")
+        with self.lock():
+            tasks = self.get_section("tasks")
 
-        for task in tasks:
-            if not task.get("done") and normalize(title) in normalize(task.get("title", "")):
-                task["done"] = True
-                task["completed"] = today()
+            for task in tasks:
+                if not task.get("done") and normalize(title) in normalize(task.get("title", "")):
+                    task["done"] = True
+                    task["completed"] = today()
 
-                self.save_section("tasks", tasks)
+                    self.save_section("tasks", tasks)
 
-                return task
+                    return task
 
         raise ValueError(t("I cannot find any pending task called '{0}'.", title))
 

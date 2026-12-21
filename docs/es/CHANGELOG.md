@@ -6,6 +6,17 @@ Todos los cambios relevantes de BRAIN se documentan en este archivo.
 
 ## Sin publicar
 
+## [2.4.0] - 2026-12-21
+
+### Añadido
+
+* **Más personalidad.** La personalidad base de BRAIN ahora explica, con ejemplos concretos, cómo ser cercano y un poco ocurrente en el día a día (un comentario seco si otra vez falta la leche, una pulla cariñosa por una racha rota, celebrar un hito de ahorro) sin perder de vista que en temas serios (salud, seguridad, errores críticos, emergencias) el humor desaparece de inmediato.
+* **Sugerencias proactivas.** BRAIN ahora detecta por su cuenta patrones de compra recurrentes: si sueles comprar algo cada cierto número de días y parece tocar otra vez (y no está ya en la lista ni en la despensa), te lo dice — en el resumen del día, en el nuevo panel "Sugerencias" del panel lateral, y si simplemente preguntas "¿tienes alguna sugerencia?". No se recopila ningún dato nuevo para esto: se calcula a partir del historial de compras que ya se guardaba.
+
+### Arreglado
+
+* **Concurrencia: los módulos que faltaban.** El bloqueo añadido en la 2.3.0 para la lista de la compra, la despensa/inventario y los gastos ahora cubre también electrodomésticos, automatizaciones, el calendario, las tareas del hogar, los hábitos, el módulo de memoria permanente, el menú semanal y los perfiles del hogar — cerrando el mismo tipo de carrera de cambios perdidos en el resto de los datos de BRAIN.
+
 ## [2.3.0] - 2026-12-18
 
 ### Arreglado

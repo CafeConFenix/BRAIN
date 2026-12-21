@@ -67,33 +67,34 @@ class Habits(ModuleBase):
         if not 1 <= goal <= 1000:
             raise ValueError(t("The daily goal must be between 1 and 1000."))
 
-        habits = self.get_section("habits")
-        existing = next((h for h in habits if normalize(h["name"]) == normalize(name)), None)
+        with self.lock():
+            habits = self.get_section("habits")
+            existing = next((h for h in habits if normalize(h["name"]) == normalize(name)), None)
 
-        if existing:
-            existing["goal"] = goal
-            existing["unit"] = str(unit or existing.get("unit", ""))[:20]
+            if existing:
+                existing["goal"] = goal
+                existing["unit"] = str(unit or existing.get("unit", ""))[:20]
+
+                if hour not in (None, ""):
+                    existing["hour"] = _hour(hour)
+
+                if person:
+                    existing["person"] = str(person).strip()[:30]
+
+                self.save_section("habits", habits)
+
+                return existing
+
+            habit = {"name": name, "goal": goal, "unit": str(unit or "")[:20], "created": Date.today().isoformat()}
 
             if hour not in (None, ""):
-                existing["hour"] = _hour(hour)
+                habit["hour"] = _hour(hour)
 
             if person:
-                existing["person"] = str(person).strip()[:30]
+                habit["person"] = str(person).strip()[:30]
 
+            habits.append(habit)
             self.save_section("habits", habits)
-
-            return existing
-
-        habit = {"name": name, "goal": goal, "unit": str(unit or "")[:20], "created": Date.today().isoformat()}
-
-        if hour not in (None, ""):
-            habit["hour"] = _hour(hour)
-
-        if person:
-            habit["person"] = str(person).strip()[:30]
-
-        habits.append(habit)
-        self.save_section("habits", habits)
 
         return habit
 
@@ -109,9 +110,11 @@ class Habits(ModuleBase):
             raise ValueError(t("The quantity must be non-zero and reasonable."))
 
         day = validate_date(date)
-        records = self.get_section("records")
-        records.append({"date": day, "habit": habit["name"], "quantity": quantity})
-        self.save_section("records", records)
+
+        with self.lock():
+            records = self.get_section("records")
+            records.append({"date": day, "habit": habit["name"], "quantity": quantity})
+            self.save_section("records", records)
 
         return self._state_of(habit, records, Date.fromisoformat(day))
 
@@ -167,9 +170,10 @@ class Habits(ModuleBase):
         }
 
     def delete(self, name) -> dict:
-        habit = self._search(name)
-        self.save_section("habits", [h for h in self.get_section("habits") if h["name"] != habit["name"]])
-        self.save_section("records", [r for r in self.get_section("records") if r.get("habit") != habit["name"]])
+        with self.lock():
+            habit = self._search(name)
+            self.save_section("habits", [h for h in self.get_section("habits") if h["name"] != habit["name"]])
+            self.save_section("records", [r for r in self.get_section("records") if r.get("habit") != habit["name"]])
 
         return habit
 
@@ -178,24 +182,26 @@ class Habits(ModuleBase):
 
         now = now or datetime.now()
         today = now.date().isoformat()
-        data = self.data.read_module(self.name)
-        notified = {k: v for k, v in (data.get("_notified") or {}).items() if v == today}
-        pending = [h for h in self.state(today)["habits"] if h["hour"] and h["hour"] <= now.strftime("%H:%M") and not h["met"] and h["habit"] not in notified]
 
-        if not pending:
-            return 0
+        with self.lock():
+            data = self.data.read_module(self.name)
+            notified = {k: v for k, v in (data.get("_notified") or {}).items() if v == today}
+            pending = [h for h in self.state(today)["habits"] if h["hour"] and h["hour"] <= now.strftime("%H:%M") and not h["met"] and h["habit"] not in notified]
 
-        from brain.modules.notices import Notices
+            if not pending:
+                return 0
 
-        notices = Notices()
+            from brain.modules.notices import Notices
 
-        for h in pending:
-            notified[h["habit"]] = today
-            who = f" ({h['person']})" if h["person"] else ""
-            progress = f"{h['today']} / {h['goal']} {h['unit']}".strip()
-            notices.notify(t("Habit: {0}", h["habit"]) + who, t("Today you are at {0}.", progress), kind="reminder")
+            notices = Notices()
 
-        data["_notified"] = notified
-        self.data.save_module(self.name, data)
+            for h in pending:
+                notified[h["habit"]] = today
+                who = f" ({h['person']})" if h["person"] else ""
+                progress = f"{h['today']} / {h['goal']} {h['unit']}".strip()
+                notices.notify(t("Habit: {0}", h["habit"]) + who, t("Today you are at {0}.", progress), kind="reminder")
+
+            data["_notified"] = notified
+            self.data.save_module(self.name, data)
 
         return len(pending)

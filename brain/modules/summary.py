@@ -121,6 +121,14 @@ class Summary(ModuleBase):
                 t("ATTENTION, sensors in alert: {0}.", _items([a["name"] for a in poll.alerts]))
             ]
 
+        # Suggestions learned from usage (for now, recurring shopping patterns)
+        from brain.modules.insights import Insights
+
+        suggestions = Insights().suggestions_text(today)
+
+        if suggestions:
+            sections["suggestions"] = suggestions
+
         # Warranties
         warranties = Appliances().expiring_warranties(30, today)
 

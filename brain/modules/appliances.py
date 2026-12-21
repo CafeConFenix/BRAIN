@@ -55,41 +55,43 @@ class Appliances(ModuleBase):
         if not name:
             raise ValueError(t("The name of the appliance is missing (washing machine, fridge, oven...)."))
 
-        devices = self.devices()
-        existing = next((a for a in devices if normalize(a["name"]) == normalize(name)), None)
+        with self.lock():
+            devices = self.devices()
+            existing = next((a for a in devices if normalize(a["name"]) == normalize(name)), None)
 
-        gadget = existing or {"name": name, "added": Date.today().isoformat()}
+            gadget = existing or {"name": name, "added": Date.today().isoformat()}
 
-        for field, value in (("brand", brand), ("model", model), ("location", location), ("notes", notes)):
-            if value not in (None, ""):
-                gadget[field] = str(value).strip()
+            for field, value in (("brand", brand), ("model", model), ("location", location), ("notes", notes)):
+                if value not in (None, ""):
+                    gadget[field] = str(value).strip()
 
-        if purchase_date not in (None, ""):
-            gadget["purchase_date"] = validate_date(purchase_date)
+            if purchase_date not in (None, ""):
+                gadget["purchase_date"] = validate_date(purchase_date)
 
-        if warranty_months not in (None, ""):
-            months = int(float(warranty_months))
+            if warranty_months not in (None, ""):
+                months = int(float(warranty_months))
 
-            if not 0 < months <= 600:
-                raise ValueError(t("The warranty months do not look right."))
+                if not 0 < months <= 600:
+                    raise ValueError(t("The warranty months do not look right."))
 
-            if not gadget.get("purchase_date"):
-                gadget["purchase_date"] = Date.today().isoformat()
+                if not gadget.get("purchase_date"):
+                    gadget["purchase_date"] = Date.today().isoformat()
 
-            gadget["warranty_until"] = add_months(Date.fromisoformat(gadget["purchase_date"]), months).isoformat()
+                gadget["warranty_until"] = add_months(Date.fromisoformat(gadget["purchase_date"]), months).isoformat()
 
-        if existing is None:
-            devices.append(gadget)
+            if existing is None:
+                devices.append(gadget)
 
-        self.save_section("devices", devices)
+            self.save_section("devices", devices)
 
         return {**gadget, "updated": existing is not None}
 
     def remove(self, name) -> dict:
-        devices = self.devices()
-        gadget = self._search(devices, name)
+        with self.lock():
+            devices = self.devices()
+            gadget = self._search(devices, name)
 
-        self.save_section("devices", [a for a in devices if a is not gadget])
+            self.save_section("devices", [a for a in devices if a is not gadget])
 
         return gadget
 

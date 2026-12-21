@@ -74,10 +74,12 @@ class Menu(ModuleBase):
 
         today = date.today()
         monday = today - timedelta(days=today.weekday())
-        self.save_section("dishes", dishes)
-        data = self.data.read_module(self.name)
-        data["week"] = monday.isoformat()
-        self.data.save_module(self.name, data)
+
+        with self.lock():
+            self.save_section("dishes", dishes)
+            data = self.data.read_module(self.name)
+            data["week"] = monday.isoformat()
+            self.data.save_module(self.name, data)
 
         return self.show()
 
@@ -135,7 +137,8 @@ class Menu(ModuleBase):
         return {"added": [n for n, _ in new], "already_in_list": [n for n, _ in missing if normalize(n) in in_list]}
 
     def empty(self) -> int:
-        total = len(self.get_section("dishes"))
-        self.save_section("dishes", [])
+        with self.lock():
+            total = len(self.get_section("dishes"))
+            self.save_section("dishes", [])
 
         return total

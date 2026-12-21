@@ -101,6 +101,14 @@ def build_summary(brain):
     products = sum(len(v) for v in inventory.items().values()) if inventory else 0
     memories = sum(len(v) for v in memory.query().values()) if memory else 0
 
+    insights = brain.modules.get("insights")
+
+    try:
+        suggestions = insights.suggestions_text() if insights and shopping else []
+    except Exception as error:  # the dashboard must not break over this
+        logger.error(f"Suggestions: {error!r}")
+        suggestions = []
+
     return {
         "weight": health.weight_history(30) if health else [],
         "shopping": shopping.items() if shopping else [],
@@ -110,6 +118,7 @@ def build_summary(brain):
         "staples": inventory.staples() if inventory else [],
         "inventory_products": products,
         "memories": memories,
+        "suggestions": suggestions,
     }
 
 

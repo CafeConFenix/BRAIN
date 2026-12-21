@@ -10,7 +10,7 @@ class TestModulos(CaseBrain):
     def test_self_cargan_all_los_modules(self):
         self.assertEqual(
             sorted(self.brain.modules.items()),
-            ["appliances", "automations", "calendar", "chores", "documents", "energy", "expenses", "habits", "health", "inventory", "memory", "menu", "notices", "profiles", "routines", "sensors", "shopping", "smart_home", "summary", "system"],
+            ["appliances", "automations", "calendar", "chores", "documents", "energy", "expenses", "habits", "health", "insights", "inventory", "memory", "menu", "notices", "profiles", "routines", "sensors", "shopping", "smart_home", "summary", "system"],
         )
 
     # -- health ---------------------------------------------------------

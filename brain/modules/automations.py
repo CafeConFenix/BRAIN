@@ -175,29 +175,30 @@ class Automations(ModuleBase):
         if not actions:
             raise ValueError(t("The automation needs at least one action."))
 
-        rules = self.rules()
+        with self.lock():
+            rules = self.rules()
 
-        if len(rules) >= MAX_RULES:
-            raise ValueError(t("There are already {0} automations; delete one first.", MAX_RULES))
+            if len(rules) >= MAX_RULES:
+                raise ValueError(t("There are already {0} automations; delete one first.", MAX_RULES))
 
-        if any(normalize(r["name"]) == normalize(name) for r in rules):
-            raise ValueError(t("There is already an automation called '{0}'.", name))
+            if any(normalize(r["name"]) == normalize(name) for r in rules):
+                raise ValueError(t("There is already an automation called '{0}'.", name))
 
-        rule = {
-            "id": max([r["id"] for r in rules] + [0]) + 1,
-            "name": name,
-            "active": True,
-            "trigger": trigger,
-            "actions": actions,
-            "wait_minutes": max(0, float(wait_minutes if wait_minutes not in (None, "") else 5)),
-            "created": datetime.now().isoformat(timespec="seconds"),
-            "runs": 0,
-            "last_run": None,
-            "last_result": None,
-        }
+            rule = {
+                "id": max([r["id"] for r in rules] + [0]) + 1,
+                "name": name,
+                "active": True,
+                "trigger": trigger,
+                "actions": actions,
+                "wait_minutes": max(0, float(wait_minutes if wait_minutes not in (None, "") else 5)),
+                "created": datetime.now().isoformat(timespec="seconds"),
+                "runs": 0,
+                "last_run": None,
+                "last_result": None,
+            }
 
-        rules.append(rule)
-        self._save(rules)
+            rules.append(rule)
+            self._save(rules)
 
         return {**rule, "summary": self.describe(rule)}
 
@@ -347,21 +348,23 @@ class Automations(ModuleBase):
         ]
 
     def delete(self, name) -> dict:
-        rules = self.rules()
-        rule = self._search(rules, name)
+        with self.lock():
+            rules = self.rules()
+            rule = self._search(rules, name)
 
-        self._save([r for r in rules if r["id"] != rule["id"]])
-        self._active.pop(self._key(rule), None)
+            self._save([r for r in rules if r["id"] != rule["id"]])
+            self._active.pop(self._key(rule), None)
 
         return {"id": rule["id"], "name": rule["name"]}
 
     def enable(self, name, active=True) -> dict:
-        rules = self.rules()
-        rule = self._search(rules, name)
+        with self.lock():
+            rules = self.rules()
+            rule = self._search(rules, name)
 
-        rule["active"] = bool(active)
-        self._active.pop(self._key(rule), None)
-        self._save(rules)
+            rule["active"] = bool(active)
+            self._active.pop(self._key(rule), None)
+            self._save(rules)
 
         return {"name": rule["name"], "active": rule["active"]}
 
@@ -445,14 +448,15 @@ class Automations(ModuleBase):
     def _save_run_state(self, rules: List[dict]) -> None:
         """Save counters and last result without overwriting rules created or deleted in the meantime."""
 
-        current_rules = {r["id"]: r for r in self.rules()}
+        with self.lock():
+            current_rules = {r["id"]: r for r in self.rules()}
 
-        for rule in rules:
-            if rule["id"] in current_rules:
-                for field in ("runs", "last_run", "last_result"):
-                    current_rules[rule["id"]][field] = rule.get(field)
+            for rule in rules:
+                if rule["id"] in current_rules:
+                    for field in ("runs", "last_run", "last_result"):
+                        current_rules[rule["id"]][field] = rule.get(field)
 
-        self._save(list(current_rules.values()))
+            self._save(list(current_rules.values()))
 
     def _should_run(self, rule, now, states, reading) -> bool:
         d = rule["trigger"]
@@ -549,6 +553,6 @@ class Automations(ModuleBase):
         rule["runs"] = rule.get("runs", 0) + 1
         rule["last_run"] = datetime.now().isoformat(timespec="seconds")
         rule["last_result"] = result
-        self._save_run_state(rules)
+        self._save_run_state(rules)  # _save_run_state holds the lock itself
 
         return {"name": rule["name"], "result": result}

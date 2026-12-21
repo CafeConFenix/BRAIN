@@ -6,6 +6,17 @@ All relevant BRAIN changes are documented in this file.
 
 ## Unreleased
 
+## [2.4.0] - 2026-12-21
+
+### Added
+
+* **More personality.** BRAIN's base personality now spells out, with concrete examples, how to be warm and a little witty in everyday exchanges (a dry remark about running out of milk again, light teasing about a broken streak, celebrating a savings milestone) while still dropping all the humor immediately on serious topics (health, safety, critical errors, emergencies).
+* **Proactive suggestions.** BRAIN now notices recurring shopping patterns on its own: if you usually buy something every few days and it looks overdue (and it is not already on the list or in the pantry), it will say so — in the day's summary, in the dashboard's new "Suggestions" panel, and if you just ask "any suggestions?". Nothing new is collected for this: it is computed from the purchase history already kept.
+
+### Fixed
+
+* **Concurrency: the remaining modules.** The locking added in 2.3.0 for the shopping list, pantry/inventory and expenses now also covers appliances, automations, the calendar, household chores, habits, the permanent-memory module, the weekly menu and household profiles — closing the same class of lost-update race for the rest of BRAIN's data.
+
 ## [2.3.0] - 2026-12-18
 
 ### Fixed
