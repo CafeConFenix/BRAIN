@@ -4,11 +4,11 @@
 
 # BRAIN
 
-**A private, local-first AI assistant for your home — chat, pantry, shopping, solar energy and smart lights, running on your own PC with Ollama.**
+**A private, local-first AI assistant for your home — chat, pantry, shopping, solar energy and smart lights, running on your own PC. Works out of the box with its own bundled AI, or with Ollama if you already have it.**
 
-[![Version](https://img.shields.io/badge/version-2.4.0-5CC8C0?style=for-the-badge)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.5.0-5CC8C0?style=for-the-badge)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-MIT-F6BE55?style=for-the-badge)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-390%20passed%2C%2010%20skipped-2EA043?style=for-the-badge)](tests)
+[![Tests](https://img.shields.io/badge/tests-438%20passed%2C%2010%20skipped-2EA043?style=for-the-badge)](tests)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-0F1722?style=for-the-badge)](#-one-click-install-on-windows)
 [![Python](https://img.shields.io/badge/python-3.9%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![Core dependencies](https://img.shields.io/badge/pip%20dependencies-0-success?style=for-the-badge)](#-requirements--modules)
@@ -52,11 +52,13 @@ BRAIN is a real desktop app: its own window, a tray icon, notifications with you
 - Modular by design: drop a file in `brain/modules/` or `brain/tools/builtin/` and it is discovered automatically.
 - Data stays on your disk: SQLite for time series, plain JSON you can open in Notepad for everything else. Atomic writes, daily ZIP backups (last 5 kept), one-sentence restore.
 
-### 🧠 Local AI with Ollama
-- **Hardware-aware model choice**: measures RAM, NVIDIA VRAM and disk, then pulls the best model that fits.
-- Native **tool calling** (105 tools) with a JSON-in-text fallback for models without it; the model chains several tools in one answer.
+### 🧠 Local AI, bundled — no separate install needed
+- **Works out of the box**: BRAIN ships with its own small, bundled AI engine (built on [llama.cpp](https://github.com/ggml-org/llama.cpp)); it downloads one compact model (~2 GB) the first time it starts, no Ollama required.
+- **Already have Ollama?** BRAIN detects it automatically and prefers it — larger, better models if your PC can run them. You can force either one with `BRAIN_AI_ENGINE` (`auto`, `ollama` or `local`).
+- **Hardware-aware model choice**: measures RAM, NVIDIA VRAM and disk, then picks the best model that fits (from Ollama's catalog or the bundled one, whichever is active).
+- Native **tool calling** (105 tools) with a JSON-in-text fallback for models without it; the model chains several tools in one answer. The bundled engine always uses the JSON-in-text path, for reliability across arbitrary model files.
 - Only the tools relevant to the topic are sent on each turn, so a 16k context does not drown in schemas.
-- **Parallel conversations** (e.g. one just for recipes), vision model support (read a scale screenshot and store the numbers), local BM25 search over your own manuals and notes.
+- **Parallel conversations** (e.g. one just for recipes), vision model support with Ollama (read a scale screenshot and store the numbers), local BM25 search over your own manuals and notes.
 
 ### 🏠 Smart home via Home Assistant
 - Lights, switches, fans, blinds, climate and scenes, with on/off switches in the panel.
@@ -114,7 +116,7 @@ Hardware: any PC that can run a 4B model works (8 GB RAM); a 12 GB+ NVIDIA GPU u
 
 No terminal, no `pip`, no config files.
 
-**Release status:** the [v2.4.0 release](https://github.com/CafeConFenix/BRAIN/releases) will appear after its GitHub Actions workflow passes the Windows test suite and builds the installer. If you prefer to install from source, download the repository ZIP, extract it and run `INSTALAR.bat`.
+**Release status:** the [v2.5.0 release](https://github.com/CafeConFenix/BRAIN/releases) will appear after its GitHub Actions workflow passes the Windows test suite and builds the installer. If you prefer to install from source, download the repository ZIP, extract it and run `INSTALAR.bat`.
 
 1. **Download** the repo as ZIP and extract it (don't run from inside the ZIP).
 2. **Double-click `INSTALAR.bat`.** It installs Python and Ollama if missing, measures your PC, downloads the best model that fits and creates the **BRAIN** icon on your desktop and Start menu (with the logo), set to start with Windows.
@@ -226,7 +228,7 @@ BRAIN/
 │   └── escritorio/             # app window, tray icon, autostart, single instance
 ├── instalador/                 # Inno Setup wizard script and its builder
 ├── scripts/instalar.ps1        # Python + Ollama + model setup
-├── tests/                      # 442 tests executed (432 passed, 10 skipped), no Ollama or Home Assistant needed
+├── tests/                      # 448 tests executed (438 passed, 10 skipped), no Ollama or Home Assistant needed
 └── datos/                      # your data (never committed): SQLite, JSON, sounds, backups
 ```
 
@@ -244,8 +246,9 @@ All optional, via environment variables:
 
 | Variable | Purpose | Default |
 | --- | --- | --- |
-| `BRAIN_MODEL` | Force a specific model (e.g. `qwen3:8b`) | best installed |
+| `BRAIN_MODEL` | Force a specific model (e.g. `qwen3:8b`, or a bundled-engine key like `llama-3.2-3b`) | best installed |
 | `BRAIN_DATA` | Data folder | `datos/` |
+| `BRAIN_AI_ENGINE` | Which AI to use: `auto` (Ollama if already running, else the bundled engine), `ollama` or `local` | `auto` |
 | `BRAIN_OLLAMA_URL` | Ollama address (`OLLAMA_HOST` also works) | `http://127.0.0.1:11434` |
 | `BRAIN_HA_URL` / `BRAIN_HA_TOKEN` | Home Assistant (alternative to the setup script) | stored in `datos/domotica/` |
 | `BRAIN_CONTEXT` | Context window in tokens | `16384` |
@@ -260,7 +263,7 @@ All optional, via environment variables:
 
 - BRAIN and its AI run locally, with no telemetry. If you connect Smart Life, device status and commands are sent to Tuya Cloud; model inference and other BRAIN data remain on your PC.
 - BRAIN never operates locks, garage doors or alarms, whatever the model says.
-- **Tested vs. unverified:** the latest CI run executed 442 tests: 432 passed and 10 were skipped. CI passed on Ubuntu and Windows. This automated coverage is not a substitute for a real Windows installer and desktop smoke test. The Windows-only shell pieces — tray icon, toast notifications, the Edge app window, the installer `.exe` build and Whisper on real audio — were written to Microsoft's documented behaviour but could not be exercised on a real Windows machine in CI. Bug reports from Windows users are very welcome.
+- **Tested vs. unverified:** the latest CI run executed 448 tests: 438 passed and 10 were skipped. CI passed on Ubuntu and Windows. This automated coverage is not a substitute for a real Windows installer and desktop smoke test. The Windows-only shell pieces — tray icon, toast notifications, the Edge app window, the installer `.exe` build and Whisper on real audio — were written to Microsoft's documented behaviour but could not be exercised on a real Windows machine in CI. Bug reports from Windows users are very welcome.
 
 ---
 

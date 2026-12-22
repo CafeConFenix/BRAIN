@@ -148,6 +148,14 @@ def execute(brain, port: int, background: bool = False) -> int:
         server.shutdown()
         server.server_close()
         instance.forget()
+
+        # If the bundled local AI spawned its own llama-server process,
+        # stop it too instead of leaving it running after BRAIN closes.
+        stop_ai = getattr(brain.ai.ollama, "stop", None)
+
+        if stop_ai is not None:
+            stop_ai()
+
         logger.system("Desktop BRAIN closed")
 
     return 0

@@ -1,0 +1,19 @@
+{
+  "Could not check the latest llama.cpp version: {0}": "No se pudo comprobar la última versión de llama.cpp: {0}",
+  "Could not download {0}: {1}": "No se pudo descargar {0}: {1}",
+  "There is no ready-made llama.cpp program for this computer's system.": "No hay un programa de llama.cpp ya compilado para el sistema de este equipo.",
+  "Could not find '{0}' in the latest llama.cpp release.": "No se encontró '{0}' en la última versión publicada de llama.cpp.",
+  "The llama.cpp program was downloaded but llama-server was not found inside it.": "Se descargó el programa de llama.cpp pero no se encontró llama-server dentro.",
+  "Unknown model '{0}'.": "Modelo desconocido '{0}'.",
+  "Model '{0}' is not downloaded yet.": "El modelo '{0}' todavía no está descargado.",
+  "No AI model is downloaded yet. Download one from BRAIN's settings.": "Todavía no hay ningún modelo de IA descargado. Descarga uno desde los ajustes de BRAIN.",
+  "The bundled AI cannot look at images yet.": "La IA integrada todavía no puede mirar imágenes.",
+  "Could not start the local AI engine: {0}": "No se pudo iniciar el motor de IA local: {0}",
+  "The local AI engine closed unexpectedly while loading the model.": "El motor de IA local se cerró de forma inesperada mientras cargaba el modelo.",
+  "The local AI engine took too long to load the model.": "El motor de IA local tardó demasiado en cargar el modelo.",
+  "This model answers using BRAIN's text format for tools.": "Este modelo responde usando el formato de texto de BRAIN para las herramientas.",
+  "Local AI engine error ({0}): {1}": "Error del motor de IA local ({0}): {1}",
+  "Cannot connect to the local AI engine: {0}": "No se puede conectar con el motor de IA local: {0}",
+  "The local AI engine took too long to respond.": "El motor de IA local tardó demasiado en responder.",
+  "Lost connection to the local AI engine: {0}": "Se perdió la conexión con el motor de IA local: {0}"
+}

@@ -1,0 +1,275 @@
+import json
+import shutil
+import tempfile
+import unittest
+import zipfile
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from unittest import mock
+
+from brain.ai import local_engine
+from brain.ai.local_engine import LocalEngine, MODEL_CATALOG
+from brain.ai.ollama import NoToolsError, OllamaError
+from brain.core.config import Config
+
+
+class FakeDownloads:
+    """
+    A tiny local HTTP server that serves a GitHub-shaped "latest release"
+    JSON, its binary asset (a small zip with a fake llama-server inside),
+    and a fake GGUF file for a model, so none of this talks to the real
+    internet.
+    """
+
+    def __init__(self, asset_name, zip_bytes, gguf_bytes=b"fake-gguf-weights"):
+        self.asset_name = asset_name
+        self.zip_bytes = zip_bytes
+        self.gguf_bytes = gguf_bytes
+
+        server_self = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def do_GET(self):
+                if self.path == "/release":
+                    body = json.dumps(
+                        {
+                            "tag_name": "b9999",
+                            "assets": [
+                                {
+                                    "name": server_self.asset_name,
+                                    "browser_download_url": f"{server_self.url}/asset.zip",
+                                }
+                            ],
+                        }
+                    ).encode("utf-8")
+                elif self.path == "/asset.zip":
+                    body = server_self.zip_bytes
+                elif self.path == "/model.gguf":
+                    body = server_self.gguf_bytes
+                else:
+                    self.send_response(404)
+                    self.end_headers()
+                    return
+
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        self._server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.url = f"http://127.0.0.1:{self._server.server_port}"
+
+    def start(self):
+        threading = __import__("threading")
+        self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
+        self._thread.start()
+
+    def stop(self):
+        self._server.shutdown()
+        self._server.server_close()
+
+
+def _binary_name():
+    return "llama-server.exe" if local_engine.os.name == "nt" else "llama-server"
+
+
+def _fake_zip_bytes():
+    import io
+
+    buffer = io.BytesIO()
+
+    with zipfile.ZipFile(buffer, "w") as bundle:
+        bundle.writestr(_binary_name(), "not a real binary, just for the test")
+
+    return buffer.getvalue()
+
+
+class TestLocalEngine(unittest.TestCase):
+    def setUp(self):
+        self._before = Config.DATA
+        self.folder = Path(tempfile.mkdtemp())
+        Config.DATA = self.folder
+
+    def tearDown(self):
+        Config.DATA = self._before
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    # ------------------------------------------------------------------
+    # Platform -> release asset name
+    # ------------------------------------------------------------------
+
+    def test_asset_name_windows(self):
+        with mock.patch("platform.system", return_value="Windows"), mock.patch("platform.machine", return_value="AMD64"):
+            self.assertEqual(local_engine._asset_name("b1"), "llama-b1-bin-win-cpu-x64.zip")
+
+    def test_asset_name_linux(self):
+        with mock.patch("platform.system", return_value="Linux"), mock.patch("platform.machine", return_value="x86_64"):
+            self.assertEqual(local_engine._asset_name("b1"), "llama-b1-bin-ubuntu-x64.zip")
+
+    def test_asset_name_mac_arm(self):
+        with mock.patch("platform.system", return_value="Darwin"), mock.patch("platform.machine", return_value="arm64"):
+            self.assertEqual(local_engine._asset_name("b1"), "llama-b1-bin-macos-arm64.zip")
+
+    def test_asset_name_unsupported(self):
+        with mock.patch("platform.system", return_value="Plan9"), mock.patch("platform.machine", return_value="x86_64"):
+            self.assertIsNone(local_engine._asset_name("b1"))
+
+    # ------------------------------------------------------------------
+    # Binary download + extraction
+    # ------------------------------------------------------------------
+
+    def test_ensure_binary_downloads_and_extracts(self):
+        server = FakeDownloads(local_engine._asset_name("b9999"), _fake_zip_bytes())
+        server.start()
+
+        try:
+            with mock.patch.object(local_engine, "GITHUB_RELEASE_API", f"{server.url}/release"):
+                path = local_engine.ensure_binary()
+
+            self.assertTrue(path.exists())
+            self.assertEqual(path.name, _binary_name())
+
+            # Calling it again should find the one already there, with no new download.
+            with mock.patch.object(local_engine, "_latest_release", side_effect=AssertionError("should not re-download")):
+                same_path = local_engine.ensure_binary()
+
+            self.assertEqual(path, same_path)
+        finally:
+            server.stop()
+
+    def test_ensure_binary_no_prebuilt_for_this_system(self):
+        with mock.patch("platform.system", return_value="Plan9"):
+            with self.assertRaises(OllamaError):
+                local_engine.ensure_binary()
+
+    # ------------------------------------------------------------------
+    # Model download
+    # ------------------------------------------------------------------
+
+    def test_download_model_unknown_key(self):
+        with self.assertRaises(OllamaError):
+            local_engine.download_model("not-a-real-model")
+
+    def test_download_and_install_a_model(self):
+        fake_catalog = {"test-model": {"repo": "whoever", "file": "model.gguf", "download_gb": 0.0}}
+
+        def fake_download_file(url, dest, progress=None):
+            self.assertEqual(url, "https://huggingface.co/whoever/resolve/main/model.gguf?download=true")
+            dest.write_bytes(b"0123456789")
+            progress("success", 10, 10)
+
+        with mock.patch.dict(MODEL_CATALOG, fake_catalog, clear=True), mock.patch.object(
+            local_engine, "_download_file", side_effect=fake_download_file
+        ):
+            self.assertEqual(local_engine.installed_models(), [])
+
+            progress_calls = []
+            local_engine.download_model("test-model", progress=lambda *a: progress_calls.append(a))
+
+            self.assertEqual(local_engine.model_path("test-model").read_bytes(), b"0123456789")
+            self.assertEqual(local_engine.installed_models(), ["test-model"])
+            self.assertTrue(any(call[0] == "success" for call in progress_calls))
+
+    # ------------------------------------------------------------------
+    # resolve_model()
+    # ------------------------------------------------------------------
+
+    def test_resolve_model_with_nothing_installed(self):
+        engine = LocalEngine()
+
+        with self.assertRaises(OllamaError):
+            engine.resolve_model()
+
+    def test_resolve_model_picks_the_default_if_installed(self):
+        local_engine._models_dir().mkdir(parents=True)
+        local_engine.model_path("llama-3.2-3b").write_bytes(b"x")
+        local_engine.model_path("qwen2.5-3b").write_bytes(b"x")
+
+        engine = LocalEngine()
+
+        self.assertEqual(engine.resolve_model(), "llama-3.2-3b")
+
+    def test_resolve_model_picks_whatever_is_installed_if_no_default(self):
+        local_engine._models_dir().mkdir(parents=True)
+        local_engine.model_path("qwen2.5-3b").write_bytes(b"x")
+
+        engine = LocalEngine()
+
+        self.assertEqual(engine.resolve_model(), "qwen2.5-3b")
+
+    def test_resolve_model_rejects_unknown_model(self):
+        engine = LocalEngine()
+
+        with self.assertRaises(OllamaError):
+            engine.resolve_model("not-a-real-model")
+
+    def test_resolve_model_rejects_model_not_downloaded(self):
+        engine = LocalEngine()
+
+        with self.assertRaises(OllamaError):
+            engine.resolve_model("qwen2.5-3b")
+
+    # ------------------------------------------------------------------
+    # Chat: always text mode, response shape, thinking stripped
+    # ------------------------------------------------------------------
+
+    def test_send_with_tools_raises_no_tools_error(self):
+        engine = LocalEngine()
+
+        with self.assertRaises(NoToolsError):
+            engine._send([{"role": "user", "content": "hi"}], tools=[{"type": "function"}])
+
+    def test_send_parses_the_openai_shaped_response(self):
+        local_engine._models_dir().mkdir(parents=True)
+        local_engine.model_path("llama-3.2-3b").write_bytes(b"x")
+
+        engine = LocalEngine()
+
+        with mock.patch.object(engine, "_ensure_process"), mock.patch.object(
+            engine,
+            "_post",
+            return_value={"choices": [{"message": {"role": "assistant", "content": "<think>hmm</think>Hello there."}}]},
+        ):
+            message = engine._send([{"role": "user", "content": "hi"}])
+
+        self.assertEqual(message["content"], "Hello there.")
+        self.assertNotIn("tool_calls", message)
+
+    def test_ask_uses_chat_and_returns_content(self):
+        engine = LocalEngine()
+
+        with mock.patch.object(engine, "_send", return_value={"content": "Hi!"}) as send:
+            self.assertEqual(engine.ask("hello"), "Hi!")
+
+        send.assert_called_once()
+
+    # ------------------------------------------------------------------
+    # Stopping the child process
+    # ------------------------------------------------------------------
+
+    def test_stop_is_safe_with_nothing_running(self):
+        engine = LocalEngine()
+
+        engine.stop()  # must not raise
+
+        self.assertIsNone(engine._process)
+
+    def test_stop_terminates_a_running_process(self):
+        engine = LocalEngine()
+        process = mock.Mock()
+        process.poll.return_value = None
+        engine._process = process
+        engine._loaded_model = "llama-3.2-3b"
+
+        engine.stop()
+
+        process.terminate.assert_called_once()
+        self.assertIsNone(engine._process)
+        self.assertIsNone(engine._loaded_model)
+
+
+if __name__ == "__main__":
+    unittest.main()

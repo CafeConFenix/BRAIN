@@ -6,6 +6,18 @@ Todos los cambios relevantes de BRAIN se documentan en este archivo.
 
 ## Sin publicar
 
+## [2.5.0] - 2026-12-22
+
+### Añadido
+
+* **IA incorporada: ya no hace falta instalar nada aparte.** BRAIN ya no depende de tener Ollama instalado. La primera vez que necesita la IA y no hay ninguna configurada, descarga su propio motor (basado en [llama.cpp](https://github.com/ggml-org/llama.cpp)) y un modelo instructivo compacto (unos 2 GB, por ahora solo CPU), lo arranca como proceso propio y habla con él exactamente igual que antes hablaba con Ollama. Si Ollama ya está en marcha, BRAIN lo sigue prefiriendo automáticamente (modelos más grandes y mejores si el PC lo permite) — las instalaciones existentes no se ven afectadas. Se puede forzar uno u otro con el nuevo ajuste `BRAIN_AI_ENGINE` (`auto`, `ollama` o `local`).
+* El selector de modelo de la interfaz web (modelo recomendado, catálogo, progreso de descarga) ahora funciona correctamente con cualquiera de las dos IAs, mostrando el catálogo propio del motor incorporado y mensajes genéricos en vez de texto específico de Ollama cuando es ese el que está activo.
+
+### Cambiado
+
+* El motor incorporado siempre responde a las llamadas a herramientas con el formato JSON-en-texto que ya usaba BRAIN, en vez de depender de que el modelo concreto soporte llamadas a herramientas de forma nativa; se pierde algo de eficiencia a cambio de más fiabilidad con modelos cualesquiera.
+* La aplicación de escritorio ahora detiene el proceso del motor incorporado al cerrarse normalmente, además de la limpieza de seguridad que ya existía.
+
 ## [2.4.0] - 2026-12-21
 
 ### Añadido

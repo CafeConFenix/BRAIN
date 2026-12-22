@@ -5,8 +5,39 @@ import unicodedata
 from brain.ai.relevant_tools import relevant_categories, filter_by
 from brain.ai.ollama import Ollama, NoToolsError
 from brain.core import logger
+from brain.core.config import Config
 from brain.i18n import language_name, t, vocab
 from brain.utils.dates import now_text
+
+
+def _pick_engine():
+    """
+    Chooses which AI BRAIN talks to.
+
+    "ollama" and "local" force one or the other. The default, "auto",
+    prefers Ollama when it is already running (so nothing changes for
+    anyone who already set it up), and otherwise falls back to BRAIN's
+    own bundled engine, which downloads what it needs on its own.
+    """
+
+    engine = Config.AI_ENGINE
+
+    if engine == "ollama":
+        return Ollama()
+
+    if engine == "local":
+        from brain.ai.local_engine import LocalEngine
+
+        return LocalEngine()
+
+    ollama = Ollama()
+
+    if ollama.active_server():
+        return ollama
+
+    from brain.ai.local_engine import LocalEngine
+
+    return LocalEngine()
 
 BASIC_PERSONALITY = (
     "You are BRAIN, the user's smart assistant and personal digital brain. "
@@ -97,7 +128,7 @@ class BrainAI:
     MAX_STEPS = 12
 
     def __init__(self, tools=None, manager=None):
-        self.ollama = Ollama()
+        self.ollama = _pick_engine()
         self.tools = tools
         self.manager = manager
 

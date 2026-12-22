@@ -238,15 +238,19 @@ def detect_hardware():
 # ----------------------------------------------------------------------
 
 
-def recommend_model(hw=None):
+def recommend_model(hw=None, levels=None):
     """
     Picks the best model that fits on the computer.
+
+    ``levels`` lets a different catalog be used (for example the bundled
+    local engine's own models instead of Ollama's); it defaults to LEVELS.
 
     Returns a dictionary with the label, the download size and an
     explanation, in the user's language, of why it was chosen.
     """
 
     hw = hw or detect_hardware()
+    levels = levels or LEVELS
 
     # A card with less than 8 GB of VRAM is not enough for the good models:
     # the computer's RAM is used instead (Ollama splits the work between both).
@@ -260,7 +264,7 @@ def recommend_model(hw=None):
     chosen = None
     disk_reason = False
 
-    for level in LEVELS:
+    for level in levels:
         minimum = level[key]
 
         if minimum is None or memory < minimum:
@@ -275,7 +279,7 @@ def recommend_model(hw=None):
         break
 
     if chosen is None:
-        chosen = LEVELS[-1]
+        chosen = levels[-1]
 
     explanation = t("Chosen based on {0}.", source)
 
@@ -290,10 +294,11 @@ def recommend_model(hw=None):
     }
 
 
-def alternatives(label):
+def alternatives(label, levels=None):
     """Models smaller than the given one, in case the download fails."""
 
-    labels = [n["label"] for n in LEVELS]
+    levels = levels or LEVELS
+    labels = [n["label"] for n in levels]
 
     if label not in labels:
         return []

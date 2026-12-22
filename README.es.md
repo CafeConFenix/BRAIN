@@ -1,12 +1,12 @@
 # BRAIN
 
-**Asistente privado de inteligencia artificial local para tu hogar.** Gestiona despensa, compras, recetas, energía solar, agenda y domótica desde tu propio ordenador con Ollama.
+**Asistente privado de inteligencia artificial local para tu hogar.** Gestiona despensa, compras, recetas, energía solar, agenda y domótica desde tu propio ordenador. Funciona desde el primer momento con su propia IA incorporada, o con Ollama si ya lo tienes instalado.
 
 [Documentación principal en inglés](README.md) · [Registro de cambios](CHANGELOG.md) · [Conectar Smart Life](docs/es/SMART_LIFE_SETUP.md) · [Guía de domótica](docs/es/SMART_HOME_GUIDE.md)
 
 ## Qué ofrece
 
-- IA local mediante [Ollama](https://ollama.com), con selección de modelos y uso de herramientas.
+- IA local con selección de modelos y uso de herramientas: BRAIN incluye su propio motor (basado en [llama.cpp](https://github.com/ggml-org/llama.cpp)) y descarga un modelo compacto (~2 GB) la primera vez que arranca, sin instalar nada aparte. Si ya tienes [Ollama](https://ollama.com), BRAIN lo detecta y lo usa en su lugar (modelos más grandes y mejores si tu PC lo permite). Se puede forzar uno u otro con la variable `BRAIN_AI_ENGINE` (`auto`, `ollama` o `local`).
 - Despensa, recetas, lista de la compra y gastos domésticos.
 - Integración opcional con [Home Assistant](https://www.home-assistant.io) para luces, interruptores, persianas, climatización y escenas.
 - Integración de luces Smart Life mediante Tuya Cloud; los estados y las órdenes pasan por los servidores de Tuya.
@@ -25,7 +25,7 @@ BRAIN no controla cerraduras, puertas de garaje ni alarmas.
 
 También puedes ejecutar CREAR_SETUP.bat para construir un instalador gráfico. Esa compilación debe hacerse en Windows con Inno Setup instalado.
 
-**Versión actual:** el [release v2.4.0](https://github.com/CafeConFenix/BRAIN/releases) aparecerá cuando su flujo de GitHub Actions pase las pruebas de Windows y compile el instalador. Si prefieres instalar desde el código fuente, descarga el ZIP del repositorio, descomprímelo y ejecuta `INSTALAR.bat`.
+**Versión actual:** el [release v2.5.0](https://github.com/CafeConFenix/BRAIN/releases) aparecerá cuando su flujo de GitHub Actions pase las pruebas de Windows y compile el instalador. Si prefieres instalar desde el código fuente, descarga el ZIP del repositorio, descomprímelo y ejecuta `INSTALAR.bat`.
 
 ## Linux y macOS
 
@@ -57,7 +57,7 @@ Abre http://localhost:8765. Docker conserva los datos de BRAIN y los modelos de 
 ## Requisitos
 
 - Python 3.9 o posterior.
-- Ollama y un modelo compatible para las funciones de IA.
+- Para las funciones de IA: nada más, BRAIN descarga su propio modelo la primera vez que arranca; o Ollama con un modelo compatible, si prefieres usarlo.
 - Home Assistant y Tuya Cloud son opcionales.
 - Como orientación, un modelo 4B puede funcionar con 8 GB de RAM; los modelos mayores necesitan más recursos.
 
@@ -67,7 +67,7 @@ El núcleo no requiere paquetes adicionales de pip.
 
 BRAIN incluye 105 herramientas para despensa, compras, recetas, domótica, energía, avisos, automatizaciones, salud, electrodomésticos, calendario, memoria, documentos y sistema.
 
-La última ejecución de CI consultada ejecutó 442 tests: 432 pasaron y 10 se omitieron. Los trabajos de Ubuntu y Windows finalizaron correctamente con Python 3.10 y 3.12. Esto no sustituye una prueba manual del instalador en un equipo Windows real.
+La última ejecución de CI consultada ejecutó 448 tests: 438 pasaron y 10 se omitieron. Los trabajos de Ubuntu y Windows finalizaron correctamente con Python 3.10 y 3.12. Esto no sustituye una prueba manual del instalador en un equipo Windows real.
 
 Para ejecutar las pruebas:
 
@@ -77,7 +77,7 @@ python -m unittest discover -s tests -t .
 
 ## Privacidad y seguridad
 
-- La IA se ejecuta localmente con Ollama.
+- La IA se ejecuta siempre en local: con el motor propio de BRAIN, o con Ollama si lo tienes instalado. Ningún dato ni conversación sale del PC.
 - El servidor escucha en 127.0.0.1 por defecto.
 - BRAIN escucha solo en el ordenador local en esta versión.
 - Si conectas Smart Life, los estados y las órdenes de los dispositivos pasan por Tuya Cloud.

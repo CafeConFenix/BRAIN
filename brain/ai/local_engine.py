@@ -1,0 +1,499 @@
+"""
+BRAIN's own, bundled AI engine: no separate install, no separate service.
+
+Ollama (brain/ai/ollama.py) is a great option for people who already have
+it, but it is a program the user has to install and keep running on their
+own. This module lets BRAIN be useful out of the box instead: the first
+time it needs the AI and no Ollama is configured, it downloads a small,
+prebuilt copy of llama.cpp (the same engine Ollama itself runs on under
+the hood) plus one local model file, starts it as a child process, and
+talks to it exactly the way it talks to Ollama.
+
+Design choices worth knowing about:
+
+- Only a plain CPU build is downloaded. It works on any Windows, Linux or
+  macOS machine with no extra drivers, at the cost of being slower than a
+  GPU build would be. GPU acceleration can be added later.
+- The bundled models are asked for answers in BRAIN's own text format for
+  tool calls (see brain/ai/brain_ai.py's "text mode"), not the engine's
+  native "tool calling". That format works with any chat model and has
+  been BRAIN's reliable fallback for a long time; native tool calling with
+  an arbitrary bundled GGUF file's chat template is a less predictable bet,
+  so `_send` always raises `NoToolsError`, which makes `BrainAI.ask`
+  switch to text mode immediately and stay there.
+- llama.cpp loads one model file per process, unlike Ollama, which can
+  serve several without restarting. Switching models here means stopping
+  the current process and starting a new one; `_ensure_process` does
+  that transparently.
+"""
+
+import atexit
+import json
+import os
+import platform
+import socket
+import subprocess
+import time
+import zipfile
+from urllib import error, request
+
+from brain.ai.ollama import NoToolsError, OllamaError, _show_progress, strip_thinking
+from brain.core.config import Config
+from brain.i18n import t
+
+GITHUB_RELEASE_API = "https://api.github.com/repos/ggml-org/llama.cpp/releases/latest"
+
+# Small, well-known instruct models with a direct, stable download link.
+# Both are around 2 GB (Q4_K_M, a balanced quantization) so they run on a
+# normal CPU-only PC with 8 GB of RAM or more. More can be added later.
+MODEL_CATALOG = {
+    "llama-3.2-3b": {
+        "repo": "bartowski/Llama-3.2-3B-Instruct-GGUF",
+        "file": "Llama-3.2-3B-Instruct-Q4_K_M.gguf",
+        "download_gb": 2.0,
+        "cpu_memory": 8,
+    },
+    "qwen2.5-3b": {
+        "repo": "bartowski/Qwen2.5-3B-Instruct-GGUF",
+        "file": "Qwen2.5-3B-Instruct-Q4_K_M.gguf",
+        "download_gb": 1.9,
+        "cpu_memory": 8,
+    },
+}
+
+DEFAULT_LOCAL_MODEL = "llama-3.2-3b"
+
+# Same shape as brain.core.hardware.LEVELS, so the web interface's
+# model-switcher (recommend_model/alternatives) can work with either
+# catalog without caring which AI is active. CPU-only for now, so
+# gpu_memory is always None (the GPU path is simply never chosen).
+LOCAL_LEVELS = tuple(
+    {
+        "label": key,
+        "download_state": entry["download_gb"],
+        "gpu_memory": None,
+        "cpu_memory": entry["cpu_memory"],
+    }
+    for key, entry in MODEL_CATALOG.items()
+)
+
+# Fixed port for BRAIN's own engine (different from Ollama's 11434 and
+# from BRAIN's own web interface).
+ENGINE_PORT = 8734
+
+
+def _binary_dir():
+    return Config.DATA / "ai" / "engine"
+
+
+def _models_dir():
+    return Config.DATA / "ai" / "models"
+
+
+def model_path(key):
+    return _models_dir() / f"{key}.gguf"
+
+
+def installed_models():
+    """Catalog keys whose model file has already been downloaded."""
+
+    return sorted(key for key in MODEL_CATALOG if model_path(key).exists())
+
+
+def _asset_name(tag):
+    """
+    The name of the llama.cpp release asset for this computer, or None if
+    there is no prebuilt binary for it.
+    """
+
+    system = platform.system()
+    machine = platform.machine().lower()
+    arch = "arm64" if machine in ("arm64", "aarch64") else "x64"
+
+    if system == "Windows":
+        return f"llama-{tag}-bin-win-cpu-{arch}.zip"
+
+    if system == "Darwin":
+        return f"llama-{tag}-bin-macos-{arch}.zip"
+
+    if system == "Linux" and arch == "x64":
+        return f"llama-{tag}-bin-ubuntu-x64.zip"
+
+    return None
+
+
+def _latest_release():
+    req = request.Request(
+        GITHUB_RELEASE_API,
+        headers={"Accept": "application/vnd.github+json", "User-Agent": "BRAIN"},
+    )
+
+    try:
+        with request.urlopen(req, timeout=20) as response:
+            return json.loads(response.read().decode("utf-8"))
+    except (error.URLError, TimeoutError, socket.timeout, ValueError) as e:
+        raise OllamaError(t("Could not check the latest llama.cpp version: {0}", e)) from e
+
+
+def _download_file(url, dest, progress=None):
+    """Streams `url` into `dest`, reporting progress the same way Ollama's downloader does."""
+
+    progress = progress or _show_progress
+    tmp = dest.with_suffix(dest.suffix + ".part")
+
+    req = request.Request(url, headers={"User-Agent": "BRAIN"})
+
+    try:
+        with request.urlopen(req, timeout=600) as response:
+            total = int(response.headers.get("Content-Length") or 0)
+            completed = 0
+
+            with open(tmp, "wb") as file:
+                while True:
+                    chunk = response.read(1024 * 256)
+
+                    if not chunk:
+                        break
+
+                    file.write(chunk)
+                    completed += len(chunk)
+                    progress("downloading", completed, total)
+
+        tmp.replace(dest)
+        progress("success", total, total)
+
+    except (error.HTTPError, error.URLError, TimeoutError, socket.timeout, ConnectionError) as e:
+        tmp.unlink(missing_ok=True)
+
+        raise OllamaError(t("Could not download {0}: {1}", url, e)) from e
+
+
+def _find_server_binary():
+    name = "llama-server.exe" if os.name == "nt" else "llama-server"
+    folder = _binary_dir()
+
+    if not folder.exists():
+        return None
+
+    matches = list(folder.rglob(name))
+
+    return matches[0] if matches else None
+
+
+def ensure_binary(progress=None):
+    """Makes sure the llama.cpp server program is present, downloading it if needed. Returns its path."""
+
+    existing = _find_server_binary()
+
+    if existing:
+        return existing
+
+    release = _latest_release()
+    tag = release.get("tag_name", "")
+    asset_name = _asset_name(tag)
+
+    if not asset_name:
+        raise OllamaError(t("There is no ready-made llama.cpp program for this computer's system."))
+
+    asset = next((a for a in release.get("assets", []) if a.get("name") == asset_name), None)
+
+    if not asset:
+        raise OllamaError(t("Could not find '{0}' in the latest llama.cpp release.", asset_name))
+
+    folder = _binary_dir()
+    folder.mkdir(parents=True, exist_ok=True)
+    zip_path = folder / asset_name
+
+    _download_file(asset["browser_download_url"], zip_path, progress)
+
+    with zipfile.ZipFile(zip_path) as bundle:
+        bundle.extractall(folder)
+
+    zip_path.unlink(missing_ok=True)
+
+    found = _find_server_binary()
+
+    if not found:
+        raise OllamaError(t("The llama.cpp program was downloaded but llama-server was not found inside it."))
+
+    if os.name != "nt":
+        found.chmod(found.stat().st_mode | 0o111)
+
+    return found
+
+
+def ensure_model(key, progress=None):
+    """Makes sure the model is downloaded. Returns its path."""
+
+    if key not in MODEL_CATALOG:
+        raise OllamaError(t("Unknown model '{0}'.", key))
+
+    dest = model_path(key)
+
+    if not dest.exists():
+        download_model(key, progress)
+
+    return dest
+
+
+def download_model(key, progress=None):
+    """Downloads a model from the catalog. Returns True if it finishes correctly."""
+
+    if key not in MODEL_CATALOG:
+        raise OllamaError(t("Unknown model '{0}'.", key))
+
+    _models_dir().mkdir(parents=True, exist_ok=True)
+
+    entry = MODEL_CATALOG[key]
+    url = f"https://huggingface.co/{entry['repo']}/resolve/main/{entry['file']}?download=true"
+
+    _download_file(url, model_path(key), progress)
+
+    return True
+
+
+class LocalEngine:
+    """
+    Client for BRAIN's own bundled engine.
+
+    Has the same public methods as brain.ai.ollama.Ollama, so BrainAI
+    does not need to know, or care, which one it is talking to.
+    """
+
+    def __init__(self, url=None, model=None, think=None):
+        self.url = f"http://127.0.0.1:{ENGINE_PORT}"
+        self.model = model if model is not None else (Config.MODEL or None)
+
+        self._opener = request.build_opener(request.ProxyHandler({}))
+        self._process = None
+        self._loaded_model = None
+        self._models_cache = {}
+
+        atexit.register(self._stop_process)
+
+    # ------------------------------------------------------------------
+    # Server and model status
+    # ------------------------------------------------------------------
+
+    def active_server(self):
+        """Whether the engine is ready to be used (the binary is present)."""
+
+        try:
+            ensure_binary()
+            return True
+        except OllamaError:
+            return False
+
+    def start_server(self, wait=25):
+        """Makes sure the engine binary is ready. True if it is (even with no model installed yet)."""
+
+        return self.active_server()
+
+    def download_model(self, name, progress=None):
+        """Downloads a model by its catalog key. True if it finishes correctly."""
+
+        self._models_cache.clear()
+
+        return download_model(name, progress=progress)
+
+    def list_by_command(self):
+        """No external command to list models with; always ''."""
+
+        return ""
+
+    def models(self):
+        """Catalog keys already downloaded."""
+
+        return installed_models()
+
+    def resolve_model(self, model=None):
+        """Which model to use: the one requested, or the default, if it is installed."""
+
+        requested = model or self.model
+
+        if requested in self._models_cache:
+            return self._models_cache[requested]
+
+        installed = self.models()
+
+        if requested:
+            if requested not in MODEL_CATALOG:
+                raise OllamaError(t("Unknown model '{0}'.", requested))
+
+            if requested not in installed:
+                raise OllamaError(t("Model '{0}' is not downloaded yet.", requested))
+
+            chosen = requested
+        else:
+            chosen = DEFAULT_LOCAL_MODEL if DEFAULT_LOCAL_MODEL in installed else next(iter(installed), None)
+
+            if chosen is None:
+                raise OllamaError(t("No AI model is downloaded yet. Download one from BRAIN's settings."))
+
+        self._models_cache[requested] = chosen
+
+        return chosen
+
+    def capabilities(self, model):
+        return ["tools"]
+
+    def vision_model(self, model=None):
+        """The bundled engine cannot read images yet."""
+
+        return None
+
+    def chat_with_image(self, question, image_base64, model=None):
+        raise OllamaError(t("The bundled AI cannot look at images yet."))
+
+    # ------------------------------------------------------------------
+    # Process management
+    # ------------------------------------------------------------------
+
+    def _healthy(self):
+        try:
+            with self._opener.open(request.Request(f"{self.url}/health"), timeout=3) as response:
+                return response.status == 200
+        except Exception:
+            return False
+
+    def stop(self):
+        """Stops the local engine's child process, if one is running.
+
+        Safe to call even when nothing is running, and even more than
+        once. Used by the desktop app so the process doesn't outlive
+        BRAIN itself; the atexit hook registered in __init__ is the
+        fallback for exits that skip that cleanup path.
+        """
+
+        self._stop_process()
+
+    def _stop_process(self):
+        process, self._process = self._process, None
+        self._loaded_model = None
+
+        if process is None or process.poll() is not None:
+            return
+
+        try:
+            process.terminate()
+            process.wait(timeout=10)
+        except Exception:
+            try:
+                process.kill()
+            except Exception:
+                pass
+
+    def _ensure_process(self, model_key):
+        if self._process is not None and self._process.poll() is None and self._loaded_model == model_key and self._healthy():
+            return
+
+        self._stop_process()
+
+        path = ensure_model(model_key)
+        binary = ensure_binary()
+
+        args = [
+            str(binary),
+            "-m", str(path),
+            "--port", str(ENGINE_PORT),
+            "--host", "127.0.0.1",
+            "--ctx-size", str(Config.CONTEXT or 8192),
+        ]
+
+        options = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
+
+        if os.name == "nt":
+            options["creationflags"] = subprocess.CREATE_NO_WINDOW
+        else:
+            options["start_new_session"] = False
+
+        try:
+            self._process = subprocess.Popen(args, **options)
+        except OSError as e:
+            raise OllamaError(t("Could not start the local AI engine: {0}", e)) from e
+
+        self._loaded_model = model_key
+
+        limit = time.time() + 60  # loading a model file can take a while
+
+        while time.time() < limit:
+            if self._healthy():
+                return
+
+            if self._process.poll() is not None:
+                raise OllamaError(t("The local AI engine closed unexpectedly while loading the model."))
+
+            time.sleep(0.5)
+
+        raise OllamaError(t("The local AI engine took too long to load the model."))
+
+    # ------------------------------------------------------------------
+    # Conversation
+    # ------------------------------------------------------------------
+
+    def _send(self, messages, model=None, tools=None):
+        if tools:
+            # See the module docstring: the bundled engine always answers
+            # using BRAIN's own text format for tool calls instead.
+            raise NoToolsError(t("This model answers using BRAIN's text format for tools."))
+
+        model_name = self.resolve_model(model)
+        self._ensure_process(model_name)
+
+        result = self._post("/v1/chat/completions", {"messages": messages, "stream": False})
+
+        choices = result.get("choices") or [{}]
+        message = dict(choices[0].get("message") or {})
+        message["content"] = strip_thinking(message.get("content", ""))
+        message.pop("tool_calls", None)
+
+        return message
+
+    def chat(self, messages, model=None):
+        return self._send(messages, model=model)["content"]
+
+    def full_chat(self, messages, model=None, tools=None):
+        return self._send(messages, model=model, tools=tools)
+
+    def ask(self, message, system=None, model=None, history=None):
+        messages = []
+
+        if system:
+            messages.append({"role": "system", "content": system})
+
+        if history:
+            messages.extend(history)
+
+        messages.append({"role": "user", "content": message})
+
+        return self.chat(messages, model=model)
+
+    # ------------------------------------------------------------------
+    # HTTP
+    # ------------------------------------------------------------------
+
+    def _post(self, endpoint, data):
+        req = request.Request(
+            f"{self.url}{endpoint}",
+            data=json.dumps(data).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+
+        try:
+            with self._opener.open(req, timeout=300) as response:
+                return json.loads(response.read().decode("utf-8"))
+
+        except error.HTTPError as e:
+            detail = e.read().decode("utf-8", errors="replace")
+
+            raise OllamaError(t("Local AI engine error ({0}): {1}", e.code, detail)) from e
+
+        except error.URLError as e:
+            raise OllamaError(t("Cannot connect to the local AI engine: {0}", e.reason)) from e
+
+        except (TimeoutError, socket.timeout) as e:
+            raise OllamaError(t("The local AI engine took too long to respond.")) from e
+
+        except ConnectionError as e:
+            raise OllamaError(t("Lost connection to the local AI engine: {0}", e)) from e

@@ -7,6 +7,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
+from brain.ai.local_engine import DEFAULT_LOCAL_MODEL, LOCAL_LEVELS, LocalEngine
 from brain.ai.ollama import OllamaError, find_executable
 from brain.ai.vision import MAX_BYTES as MAX_IMAGE
 from brain.ai.vision import VisionError, save_reading, read_scale
@@ -169,18 +170,34 @@ _download_state = {"active": False, "model": "", "percent": 0, "state": "", "err
 _recommended_cache = {}
 
 
-def _recommended():
-    """The ideal model for this computer (measured only once)."""
+def _is_local_engine(brain):
+    """Whether BRAIN is currently talking to its own bundled AI (not Ollama)."""
 
-    if not _recommended_cache:
+    return isinstance(brain.ai.ollama, LocalEngine)
+
+
+def _levels_for(brain):
+    """The right model catalog for whichever AI is currently active."""
+
+    return LOCAL_LEVELS if _is_local_engine(brain) else LEVELS
+
+
+def _recommended(brain):
+    """The ideal model for this computer (measured only once per engine)."""
+
+    local = _is_local_engine(brain)
+    key = "local" if local else "ollama"
+
+    if key not in _recommended_cache:
         try:
-            r = recommend_model()
-            _recommended_cache.update({"label": r["label"], "download_gb": r["download_gb"]})
+            r = recommend_model(levels=_levels_for(brain))
+            _recommended_cache[key] = {"label": r["label"], "download_gb": r["download_gb"]}
         except Exception as error:
             logger.error(f"Could not measure the computer: {error!r}")
-            _recommended_cache.update({"label": Config.DEFAULT_MODEL, "download_gb": 2.5})
+            fallback = DEFAULT_LOCAL_MODEL if local else Config.DEFAULT_MODEL
+            _recommended_cache[key] = {"label": fallback, "download_gb": 2.5}
 
-    return _recommended_cache
+    return _recommended_cache[key]
 
 
 def _download(brain, label):
@@ -191,7 +208,7 @@ def _download(brain, label):
             _download_state["percent"] = int(completed * 100 / total)
 
     try:
-        candidates = [label] + alternatives(label)
+        candidates = [label] + alternatives(label, levels=_levels_for(brain))
 
         for candidate in candidates:
             _download_state.update({"model": candidate, "percent": 0, "state": t("Starting..."), "error": ""})
@@ -222,7 +239,7 @@ def launch_download(brain):
 
         _download_state.update({"active": True, "percent": 0, "state": t("Starting..."), "error": ""})
 
-    threading.Thread(target=_download, args=(brain, _recommended()["label"]), daemon=True).start()
+    threading.Thread(target=_download, args=(brain, _recommended(brain)["label"]), daemon=True).start()
 
     return True
 
@@ -297,7 +314,7 @@ def model_catalog(brain):
             "download_gb": level["download_state"],
             "installed": level["label"].lower() in installed_lower,
         }
-        for level in LEVELS
+        for level in _levels_for(brain)
     ]
 
     return {
@@ -326,22 +343,34 @@ def build_state(brain):
         "download_state": dict(_download_state),
     }
 
+    local = _is_local_engine(brain)
+
     try:
         models = [m for m in ollama.models() if "embed" not in m.lower()]
 
         if not models:
-            recommended = _recommended()
+            recommended = _recommended(brain)
 
             state["without_models"] = True
             state["recommended"] = recommended
-            state["message"] = t(
-                "Ollama is running (at {0}) but has no AI model. "
-                "Click the button to download the one recommended for your PC ({1}, "
-                "about {2:g} GB).",
-                ollama.url,
-                recommended["label"],
-                recommended["download_gb"],
-            )
+
+            if local:
+                state["message"] = t(
+                    "BRAIN's built-in AI has no model yet. "
+                    "Click the button to download the one recommended for your PC ({0}, "
+                    "about {1:g} GB).",
+                    recommended["label"],
+                    recommended["download_gb"],
+                )
+            else:
+                state["message"] = t(
+                    "Ollama is running (at {0}) but has no AI model. "
+                    "Click the button to download the one recommended for your PC ({1}, "
+                    "about {2:g} GB).",
+                    ollama.url,
+                    recommended["label"],
+                    recommended["download_gb"],
+                )
         else:
             state["model"] = ollama.resolve_model()
             state["ai_ready"] = True
@@ -349,7 +378,11 @@ def build_state(brain):
     except OllamaError as error:
         state["message"] = str(error)
 
-        if find_executable():
+        if local:
+            # The bundled engine failed on its own (download or startup
+            # problem); there is nothing else to install or start.
+            pass
+        elif find_executable():
             # Ollama is installed but off or starting: an attempt is made to
             # start it in the background and the page will ask again.
             state["starting"] = launch_repair(brain)

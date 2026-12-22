@@ -6,6 +6,18 @@ All relevant BRAIN changes are documented in this file.
 
 ## Unreleased
 
+## [2.5.0] - 2026-12-22
+
+### Added
+
+* **Bundled AI — no separate install needed.** BRAIN no longer depends on Ollama being installed. The first time it needs the AI and none is configured, it now downloads its own small, prebuilt engine (built on [llama.cpp](https://github.com/ggml-org/llama.cpp)) plus one compact instruct model (~2 GB, CPU-only for now), starts it as a child process, and talks to it exactly as it talked to Ollama before. If Ollama is already running, BRAIN keeps preferring it automatically (larger, better models if your PC can run them) — existing installs are unaffected. The engine can be forced either way with the new `BRAIN_AI_ENGINE` setting (`auto`, `ollama` or `local`).
+* The web interface's model switcher (recommended model, catalog, download progress) now works correctly with either AI, showing the bundled engine's own small catalog and generic wording instead of Ollama-specific text when it is the one active.
+
+### Changed
+
+* The bundled engine always answers tool calls using BRAIN's existing JSON-in-text format rather than relying on a given model file's native tool-calling support, trading a little efficiency for reliability across arbitrary models.
+* The desktop app now stops the bundled engine's child process on normal shutdown, in addition to the existing safety-net cleanup.
+
 ## [2.4.0] - 2026-12-21
 
 ### Added

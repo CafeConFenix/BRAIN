@@ -89,6 +89,7 @@ class Config:
 
     - BRAIN_DATA:       folder where data is saved.
     - BRAIN_OLLAMA_URL:  Ollama's address (default 127.0.0.1:11434).
+    - BRAIN_AI_ENGINE:  which AI to use: auto (default), ollama or local.
     - BRAIN_MODEL:      model to use (default, the best one installed).
     - BRAIN_THINK:      1 to turn on Qwen3's "think mode" (slower).
     - BRAIN_CONTEXT:    the AI's memory size in tokens (default 16384).
@@ -126,6 +127,13 @@ class Config:
     # resolves to IPv6 (::1) first, and Ollama listens on IPv4.
     OLLAMA_URL = _url_ollama()
 
+    # Which AI engine to use:
+    #   auto   (default) - Ollama if it is already running, otherwise BRAIN's
+    #           own bundled engine (downloaded automatically, no separate install).
+    #   ollama  - always use Ollama (fails if it is not running).
+    #   local   - always use BRAIN's own bundled engine.
+    AI_ENGINE = env("BRAIN_AI_ENGINE", "auto").strip().lower()
+
     # Empty = choose automatically among the installed models.
     MODEL = env("BRAIN_MODEL", "").strip()
 
@@ -148,6 +156,6 @@ class Config:
     # Model downloaded by the installer / the first-run assistant.
     DEFAULT_MODEL = "qwen3:4b"
 
-    VERSION = "2.4.0"
+    VERSION = "2.5.0"
 
     NAME = "BRAIN"
