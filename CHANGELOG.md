@@ -10,8 +10,8 @@ All relevant BRAIN changes are documented in this file.
 
 ### Added
 
-* **Bundled AI — no separate install needed.** BRAIN no longer depends on Ollama being installed. The first time it needs the AI and none is configured, it now downloads its own small, prebuilt engine (built on [llama.cpp](https://github.com/ggml-org/llama.cpp)) plus one compact instruct model (~2 GB, CPU-only for now), starts it as a child process, and talks to it exactly as it talked to Ollama before. If Ollama is already running, BRAIN keeps preferring it automatically (larger, better models if your PC can run them) — existing installs are unaffected. The engine can be forced either way with the new `BRAIN_AI_ENGINE` setting (`auto`, `ollama` or `local`).
-* The web interface's model switcher (recommended model, catalog, download progress) now works correctly with either AI, showing the bundled engine's own small catalog and generic wording instead of Ollama-specific text when it is the one active.
+* **Bundled AI — no separate install needed.** BRAIN no longer depends on Ollama being installed. The first time it needs the AI and none is configured, it now downloads its own small, prebuilt engine (built on [llama.cpp](https://github.com/ggml-org/llama.cpp)) and talks to it exactly as it talked to Ollama before. It offers three model tiers, picked based on an actual measurement of your PC (RAM, disk space): slow-but-complete, in-between, and fast-but-weaker, CPU-only for now. If Ollama is already running, BRAIN keeps preferring it automatically (larger, better models if your PC can run them) — existing installs are unaffected. The engine can be forced either way with the new `BRAIN_AI_ENGINE` setting (`auto`, `ollama` or `local`).
+* The web interface's model switcher (recommended model, catalog, download progress) now works correctly with either AI: it shows the bundled engine's own three tiers with their labels and a one-line explanation of why one was recommended for your PC, instead of generic or Ollama-specific text.
 
 ### Changed
 

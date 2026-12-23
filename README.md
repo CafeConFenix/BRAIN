@@ -8,7 +8,7 @@
 
 [![Version](https://img.shields.io/badge/version-2.5.0-5CC8C0?style=for-the-badge)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-MIT-F6BE55?style=for-the-badge)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-438%20passed%2C%2010%20skipped-2EA043?style=for-the-badge)](tests)
+[![Tests](https://img.shields.io/badge/tests-441%20passed%2C%2010%20skipped-2EA043?style=for-the-badge)](tests)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-0F1722?style=for-the-badge)](#-one-click-install-on-windows)
 [![Python](https://img.shields.io/badge/python-3.9%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![Core dependencies](https://img.shields.io/badge/pip%20dependencies-0-success?style=for-the-badge)](#-requirements--modules)
@@ -53,9 +53,9 @@ BRAIN is a real desktop app: its own window, a tray icon, notifications with you
 - Data stays on your disk: SQLite for time series, plain JSON you can open in Notepad for everything else. Atomic writes, daily ZIP backups (last 5 kept), one-sentence restore.
 
 ### 🧠 Local AI, bundled — no separate install needed
-- **Works out of the box**: BRAIN ships with its own small, bundled AI engine (built on [llama.cpp](https://github.com/ggml-org/llama.cpp)); it downloads one compact model (~2 GB) the first time it starts, no Ollama required.
+- **Works out of the box**: BRAIN ships with its own small, bundled AI engine (built on [llama.cpp](https://github.com/ggml-org/llama.cpp)); no Ollama required.
 - **Already have Ollama?** BRAIN detects it automatically and prefers it — larger, better models if your PC can run them. You can force either one with `BRAIN_AI_ENGINE` (`auto`, `ollama` or `local`).
-- **Hardware-aware model choice**: measures RAM, NVIDIA VRAM and disk, then picks the best model that fits (from Ollama's catalog or the bundled one, whichever is active).
+- **Hardware-aware model choice**: measures your RAM, NVIDIA VRAM and disk, then recommends one of three tiers for the bundled engine — slow-but-complete (~7B), in-between (~3B), or fast-but-weaker (~1.5B) — with a one-line explanation of why; same idea for Ollama's larger catalog.
 - Native **tool calling** (105 tools) with a JSON-in-text fallback for models without it; the model chains several tools in one answer. The bundled engine always uses the JSON-in-text path, for reliability across arbitrary model files.
 - Only the tools relevant to the topic are sent on each turn, so a 16k context does not drown in schemas.
 - **Parallel conversations** (e.g. one just for recipes), vision model support with Ollama (read a scale screenshot and store the numbers), local BM25 search over your own manuals and notes.
@@ -228,7 +228,7 @@ BRAIN/
 │   └── escritorio/             # app window, tray icon, autostart, single instance
 ├── instalador/                 # Inno Setup wizard script and its builder
 ├── scripts/instalar.ps1        # Python + Ollama + model setup
-├── tests/                      # 448 tests executed (438 passed, 10 skipped), no Ollama or Home Assistant needed
+├── tests/                      # 451 tests executed (441 passed, 10 skipped), no Ollama or Home Assistant needed
 └── datos/                      # your data (never committed): SQLite, JSON, sounds, backups
 ```
 
@@ -263,7 +263,7 @@ All optional, via environment variables:
 
 - BRAIN and its AI run locally, with no telemetry. If you connect Smart Life, device status and commands are sent to Tuya Cloud; model inference and other BRAIN data remain on your PC.
 - BRAIN never operates locks, garage doors or alarms, whatever the model says.
-- **Tested vs. unverified:** the latest CI run executed 448 tests: 438 passed and 10 were skipped. CI passed on Ubuntu and Windows. This automated coverage is not a substitute for a real Windows installer and desktop smoke test. The Windows-only shell pieces — tray icon, toast notifications, the Edge app window, the installer `.exe` build and Whisper on real audio — were written to Microsoft's documented behaviour but could not be exercised on a real Windows machine in CI. Bug reports from Windows users are very welcome.
+- **Tested vs. unverified:** the latest CI run executed 451 tests: 441 passed and 10 were skipped. CI passed on Ubuntu and Windows. This automated coverage is not a substitute for a real Windows installer and desktop smoke test. The Windows-only shell pieces — tray icon, toast notifications, the Edge app window, the installer `.exe` build and Whisper on real audio — were written to Microsoft's documented behaviour but could not be exercised on a real Windows machine in CI. Bug reports from Windows users are very welcome.
 
 ---
 

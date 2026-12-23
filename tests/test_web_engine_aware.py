@@ -75,6 +75,35 @@ class TestWebEngineAware(unittest.TestCase):
         self.assertIn(state["recommended"]["label"], {level["label"] for level in LOCAL_LEVELS})
         self.assertNotIn("Ollama", state["message"])
 
+    def test_model_catalog_offers_exactly_three_tiers_with_labels(self):
+        brain = FakeBrain(LocalEngine())
+
+        catalog = server.model_catalog(brain)
+
+        self.assertEqual(len(catalog["catalog"]), 3)
+        tiers = {entry["tier"] for entry in catalog["catalog"]}
+        self.assertEqual(tiers, {"completa", "intermedia", "rapida"})
+        # Every entry gets a human, non-empty tier label (translated).
+        for entry in catalog["catalog"]:
+            self.assertTrue(entry["tier_label"])
+
+    def test_model_catalog_marks_exactly_one_model_as_recommended(self):
+        brain = FakeBrain(LocalEngine())
+
+        catalog = server.model_catalog(brain)
+
+        recommended = [entry for entry in catalog["catalog"] if entry["recommended"]]
+        self.assertEqual(len(recommended), 1)
+        self.assertEqual(recommended[0]["label"], catalog["recommended"])
+
+    def test_model_catalog_includes_hardware_summary_and_explanation(self):
+        brain = FakeBrain(LocalEngine())
+
+        catalog = server.model_catalog(brain)
+
+        self.assertTrue(catalog["hardware_summary"])
+        self.assertTrue(catalog["hardware_explanation"])
+
 
 if __name__ == "__main__":
     unittest.main()

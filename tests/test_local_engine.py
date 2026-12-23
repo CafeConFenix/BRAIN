@@ -186,7 +186,7 @@ class TestLocalEngine(unittest.TestCase):
     def test_resolve_model_picks_the_default_if_installed(self):
         local_engine._models_dir().mkdir(parents=True)
         local_engine.model_path("llama-3.2-3b").write_bytes(b"x")
-        local_engine.model_path("qwen2.5-3b").write_bytes(b"x")
+        local_engine.model_path("qwen2.5-1.5b").write_bytes(b"x")
 
         engine = LocalEngine()
 
@@ -194,11 +194,11 @@ class TestLocalEngine(unittest.TestCase):
 
     def test_resolve_model_picks_whatever_is_installed_if_no_default(self):
         local_engine._models_dir().mkdir(parents=True)
-        local_engine.model_path("qwen2.5-3b").write_bytes(b"x")
+        local_engine.model_path("qwen2.5-1.5b").write_bytes(b"x")
 
         engine = LocalEngine()
 
-        self.assertEqual(engine.resolve_model(), "qwen2.5-3b")
+        self.assertEqual(engine.resolve_model(), "qwen2.5-1.5b")
 
     def test_resolve_model_rejects_unknown_model(self):
         engine = LocalEngine()
@@ -210,7 +210,7 @@ class TestLocalEngine(unittest.TestCase):
         engine = LocalEngine()
 
         with self.assertRaises(OllamaError):
-            engine.resolve_model("qwen2.5-3b")
+            engine.resolve_model("qwen2.5-1.5b")
 
     # ------------------------------------------------------------------
     # Chat: always text mode, response shape, thinking stripped

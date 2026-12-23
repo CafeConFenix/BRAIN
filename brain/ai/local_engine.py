@@ -43,21 +43,32 @@ from brain.i18n import t
 
 GITHUB_RELEASE_API = "https://api.github.com/repos/ggml-org/llama.cpp/releases/latest"
 
-# Small, well-known instruct models with a direct, stable download link.
-# Both are around 2 GB (Q4_K_M, a balanced quantization) so they run on a
-# normal CPU-only PC with 8 GB of RAM or more. More can be added later.
+# Well-known instruct models with a direct, stable download link, all
+# quantized Q4_K_M (a balanced quantization). Three tiers, from the one
+# that needs the most RAM and answers best to the one that needs the
+# least and answers fastest, in that order (recommend_model() in
+# brain/core/hardware.py picks the first one that fits, so order matters).
 MODEL_CATALOG = {
+    "qwen2.5-7b": {
+        "repo": "bartowski/Qwen2.5-7B-Instruct-GGUF",
+        "file": "Qwen2.5-7B-Instruct-Q4_K_M.gguf",
+        "download_gb": 4.7,
+        "cpu_memory": 16,
+        "tier": "completa",
+    },
     "llama-3.2-3b": {
         "repo": "bartowski/Llama-3.2-3B-Instruct-GGUF",
         "file": "Llama-3.2-3B-Instruct-Q4_K_M.gguf",
         "download_gb": 2.0,
         "cpu_memory": 8,
+        "tier": "intermedia",
     },
-    "qwen2.5-3b": {
-        "repo": "bartowski/Qwen2.5-3B-Instruct-GGUF",
-        "file": "Qwen2.5-3B-Instruct-Q4_K_M.gguf",
-        "download_gb": 1.9,
-        "cpu_memory": 8,
+    "qwen2.5-1.5b": {
+        "repo": "bartowski/Qwen2.5-1.5B-Instruct-GGUF",
+        "file": "Qwen2.5-1.5B-Instruct-Q4_K_M.gguf",
+        "download_gb": 1.0,
+        "cpu_memory": 4,
+        "tier": "rapida",
     },
 }
 
@@ -67,12 +78,16 @@ DEFAULT_LOCAL_MODEL = "llama-3.2-3b"
 # model-switcher (recommend_model/alternatives) can work with either
 # catalog without caring which AI is active. CPU-only for now, so
 # gpu_memory is always None (the GPU path is simply never chosen).
+# "tier" is extra (not read by recommend_model/alternatives) and lets
+# the web interface label each option (slow-but-complete, in-between,
+# fast-but-worse) instead of just listing bare model names.
 LOCAL_LEVELS = tuple(
     {
         "label": key,
         "download_state": entry["download_gb"],
         "gpu_memory": None,
         "cpu_memory": entry["cpu_memory"],
+        "tier": entry["tier"],
     }
     for key, entry in MODEL_CATALOG.items()
 )

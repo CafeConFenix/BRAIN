@@ -191,13 +191,32 @@ def _recommended(brain):
     if key not in _recommended_cache:
         try:
             r = recommend_model(levels=_levels_for(brain))
-            _recommended_cache[key] = {"label": r["label"], "download_gb": r["download_gb"]}
+            _recommended_cache[key] = {
+                "label": r["label"],
+                "download_gb": r["download_gb"],
+                "explanation": r["explanation"],
+                "hardware": r["hardware"].summary(),
+            }
         except Exception as error:
             logger.error(f"Could not measure the computer: {error!r}")
             fallback = DEFAULT_LOCAL_MODEL if local else Config.DEFAULT_MODEL
-            _recommended_cache[key] = {"label": fallback, "download_gb": 2.5}
+            _recommended_cache[key] = {
+                "label": fallback,
+                "download_gb": 2.5,
+                "explanation": "",
+                "hardware": "",
+            }
 
     return _recommended_cache[key]
+
+
+# Short, user-facing label for each of the bundled engine's three tiers
+# (Ollama's own catalog does not use tiers, so this only applies there).
+TIER_LABELS = {
+    "completa": lambda: t("Slow but complete"),
+    "intermedia": lambda: t("In between"),
+    "rapida": lambda: t("Fast but weaker"),
+}
 
 
 def _download(brain, label):
@@ -308,11 +327,15 @@ def model_catalog(brain):
         current = None
 
     installed_lower = {m.lower() for m in installed}
+    recommended = _recommended(brain)
     catalog = [
         {
             "label": level["label"],
             "download_gb": level["download_state"],
             "installed": level["label"].lower() in installed_lower,
+            "tier": level.get("tier"),
+            "tier_label": TIER_LABELS[level["tier"]]() if level.get("tier") in TIER_LABELS else None,
+            "recommended": level["label"] == recommended["label"],
         }
         for level in _levels_for(brain)
     ]
@@ -323,6 +346,9 @@ def model_catalog(brain):
         "catalog": catalog,
         "saved": read_saved_model(),
         "download_state": dict(_download_state),
+        "recommended": recommended["label"],
+        "hardware_summary": recommended["hardware"],
+        "hardware_explanation": recommended["explanation"],
     }
 
 

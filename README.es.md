@@ -6,7 +6,7 @@
 
 ## Qué ofrece
 
-- IA local con selección de modelos y uso de herramientas: BRAIN incluye su propio motor (basado en [llama.cpp](https://github.com/ggml-org/llama.cpp)) y descarga un modelo compacto (~2 GB) la primera vez que arranca, sin instalar nada aparte. Si ya tienes [Ollama](https://ollama.com), BRAIN lo detecta y lo usa en su lugar (modelos más grandes y mejores si tu PC lo permite). Se puede forzar uno u otro con la variable `BRAIN_AI_ENGINE` (`auto`, `ollama` o `local`).
+- IA local con selección de modelos y uso de herramientas: BRAIN incluye su propio motor (basado en [llama.cpp](https://github.com/ggml-org/llama.cpp)), sin instalar nada aparte. Analiza tu PC (RAM, disco) y recomienda uno de tres niveles: lenta pero completa (~7B), intermedia (~3B) o rápida pero peor (~1.5B), con una explicación de por qué. Si ya tienes [Ollama](https://ollama.com), BRAIN lo detecta y lo usa en su lugar (modelos más grandes y mejores si tu PC lo permite). Se puede forzar uno u otro con la variable `BRAIN_AI_ENGINE` (`auto`, `ollama` o `local`).
 - Despensa, recetas, lista de la compra y gastos domésticos.
 - Integración opcional con [Home Assistant](https://www.home-assistant.io) para luces, interruptores, persianas, climatización y escenas.
 - Integración de luces Smart Life mediante Tuya Cloud; los estados y las órdenes pasan por los servidores de Tuya.
@@ -67,7 +67,7 @@ El núcleo no requiere paquetes adicionales de pip.
 
 BRAIN incluye 105 herramientas para despensa, compras, recetas, domótica, energía, avisos, automatizaciones, salud, electrodomésticos, calendario, memoria, documentos y sistema.
 
-La última ejecución de CI consultada ejecutó 448 tests: 438 pasaron y 10 se omitieron. Los trabajos de Ubuntu y Windows finalizaron correctamente con Python 3.10 y 3.12. Esto no sustituye una prueba manual del instalador en un equipo Windows real.
+La última ejecución de CI consultada ejecutó 451 tests: 441 pasaron y 10 se omitieron. Los trabajos de Ubuntu y Windows finalizaron correctamente con Python 3.10 y 3.12. Esto no sustituye una prueba manual del instalador en un equipo Windows real.
 
 Para ejecutar las pruebas:
 
