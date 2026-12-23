@@ -252,9 +252,14 @@ def recommend_model(hw=None, levels=None):
     hw = hw or detect_hardware()
     levels = levels or LEVELS
 
+    # Some catalogs (the bundled CPU-only engine, for now) have no
+    # GPU-capable tier at all: in that case the graphics card is beside
+    # the point and RAM is what actually decides, however much VRAM there is.
+    has_gpu_tier = any(level["gpu_memory"] is not None for level in levels)
+
     # A card with less than 8 GB of VRAM is not enough for the good models:
     # the computer's RAM is used instead (Ollama splits the work between both).
-    if hw.vram_gb >= 8:
+    if has_gpu_tier and hw.vram_gb >= 8:
         key, memory = "gpu_memory", hw.vram_gb
         source = t("your graphics card ({0} GB of VRAM)", f"{hw.vram_gb:.0f}")
     else:

@@ -6,6 +6,12 @@ Todos los cambios relevantes de BRAIN se documentan en este archivo.
 
 ## Sin publicar
 
+## [2.5.2] - 2026-12-23
+
+### Arreglado
+
+* **Explicación contradictoria de "elegido según tu tarjeta gráfica" en la IA incorporada.** La IA incorporada es solo CPU (v1), así que su catálogo no tiene ningún nivel pensado para GPU. En un PC con una tarjeta NVIDIA capaz, la lógica de recomendación probaba igualmente la ruta de GPU, no encontraba nada (correctamente, porque la IA incorporada aún no puede usar la VRAM), caía en silencio al peor nivel... y aun así decía que se había "elegido según tu tarjeta gráfica" — la explicación y la elección real se contradecían. Ahora razona a partir de la RAM siempre que el catálogo activo no tenga ningún nivel para GPU, sin importar cuánta VRAM se detecte.
+
 ## [2.5.1] - 2026-12-23
 
 ### Añadido

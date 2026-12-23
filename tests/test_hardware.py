@@ -49,6 +49,24 @@ class TestRecommendation(unittest.TestCase):
         self.assertGreaterEqual(hw.ram_gb, 0)
         self.assertTrue(recommend_model(hw)["label"])
 
+    def test_gpu_present_but_catalog_cpu_only_uses_ram_reasoning(self):
+        # A CPU-only catalog (no entry has a gpu_memory) must not pretend
+        # the pick was based on the graphics card: with every entry's
+        # "gpu_memory" None, the GPU branch could never match anything
+        # and used to silently fall back to the worst tier while still
+        # claiming "chosen based on your graphics card".
+        cpu_only_levels = (
+            {"label": "grande", "download_state": 4.7, "gpu_memory": None, "cpu_memory": 16},
+            {"label": "mediano", "download_state": 2.0, "gpu_memory": None, "cpu_memory": 8},
+            {"label": "pequeno", "download_state": 1.0, "gpu_memory": None, "cpu_memory": 4},
+        )
+
+        r = recommend_model(machine(ram=8, vram=8), levels=cpu_only_levels)
+
+        self.assertEqual(r["label"], "mediano")
+        self.assertIn("RAM", r["explanation"])
+        self.assertNotIn("graphics card", r["explanation"])
+
 
 class TestAddressOllama(unittest.TestCase):
     def url(self, **env):

@@ -6,6 +6,12 @@ All relevant BRAIN changes are documented in this file.
 
 ## Unreleased
 
+## [2.5.2] - 2026-12-23
+
+### Fixed
+
+* **Wrong "chosen based on your graphics card" explanation for the bundled engine.** The bundled AI is CPU-only (v1), so its catalog has no GPU tier at all. On a PC with a capable NVIDIA card, the recommendation logic still tried the GPU path first, found nothing (correctly, since the bundled engine can't use VRAM yet), silently fell back to the worst tier, and then said it was "chosen based on your graphics card" — the explanation and the actual pick contradicted each other. It now reasons from RAM whenever the active catalog has no GPU-capable tier, regardless of how much VRAM is detected.
+
 ## [2.5.1] - 2026-12-23
 
 ### Added
