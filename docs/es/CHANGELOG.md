@@ -6,12 +6,18 @@ Todos los cambios relevantes de BRAIN se documentan en este archivo.
 
 ## Sin publicar
 
+## [2.5.1] - 2026-12-23
+
+### Añadido
+
+* **Tres niveles de modelo para la IA incorporada, elegidos para tu PC.** El selector de modelo del motor incorporado antes ofrecía dos modelos casi idénticos de ~2 GB sin explicación. Ahora mide tu RAM y el espacio libre en disco y recomienda uno de tres niveles reales: lenta pero completa (~7B), intermedia (~3B) o rápida pero peor (~1.5B) — la misma lógica basada en hardware que ya tenían los usuarios de Ollama — y muestra cuál se recomienda y por qué, en vez de una lista desnuda sin explicar.
+
 ## [2.5.0] - 2026-12-22
 
 ### Añadido
 
-* **IA incorporada: ya no hace falta instalar nada aparte.** BRAIN ya no depende de tener Ollama instalado. La primera vez que necesita la IA y no hay ninguna configurada, descarga su propio motor (basado en [llama.cpp](https://github.com/ggml-org/llama.cpp)) y habla con él exactamente igual que antes hablaba con Ollama. Ofrece tres niveles de modelo, elegidos a partir de una medición real de tu PC (RAM, espacio en disco): lenta pero completa, intermedia y rápida pero peor, por ahora solo CPU. Si Ollama ya está en marcha, BRAIN lo sigue prefiriendo automáticamente (modelos más grandes y mejores si el PC lo permite) — las instalaciones existentes no se ven afectadas. Se puede forzar uno u otro con el nuevo ajuste `BRAIN_AI_ENGINE` (`auto`, `ollama` o `local`).
-* El selector de modelo de la interfaz web (modelo recomendado, catálogo, progreso de descarga) ahora funciona correctamente con cualquiera de las dos IAs: muestra los tres niveles propios del motor incorporado con su etiqueta y una explicación de una línea sobre por qué se recomendó uno para tu PC, en vez de texto genérico o específico de Ollama.
+* **IA incorporada: ya no hace falta instalar nada aparte.** BRAIN ya no depende de tener Ollama instalado. La primera vez que necesita la IA y no hay ninguna configurada, descarga su propio motor (basado en [llama.cpp](https://github.com/ggml-org/llama.cpp)) y habla con él exactamente igual que antes hablaba con Ollama. Si Ollama ya está en marcha, BRAIN lo sigue prefiriendo automáticamente (modelos más grandes y mejores si el PC lo permite) — las instalaciones existentes no se ven afectadas. Se puede forzar uno u otro con el nuevo ajuste `BRAIN_AI_ENGINE` (`auto`, `ollama` o `local`).
+* El selector de modelo de la interfaz web (modelo recomendado, catálogo, progreso de descarga) ahora funciona correctamente con cualquiera de las dos IAs, en vez de asumir que es Ollama.
 
 ### Cambiado
 
