@@ -6,7 +6,7 @@
 
 ## Qué ofrece
 
-- IA local con selección de modelos y uso de herramientas: BRAIN incluye su propio motor (basado en [llama.cpp](https://github.com/ggml-org/llama.cpp)), sin instalar nada aparte. Analiza tu PC (RAM, disco) y recomienda uno de tres niveles: lenta pero completa (~7B), intermedia (~3B) o rápida pero peor (~1.5B), con una explicación de por qué. Si ya tienes [Ollama](https://ollama.com), BRAIN lo detecta y lo usa en su lugar (modelos más grandes y mejores si tu PC lo permite). Se puede forzar uno u otro con la variable `BRAIN_AI_ENGINE` (`auto`, `ollama` o `local`).
+- IA local con selección de modelos y uso de herramientas: BRAIN incluye su propio motor (basado en [llama.cpp](https://github.com/ggml-org/llama.cpp)), sin instalar nada aparte. Analiza tu PC (RAM, disco) y recomienda uno de tres niveles: lenta pero completa (~7B), intermedia (~3.8B, Phi-4-mini) o rápida pero peor (~1.5B), con una explicación de por qué. Si ya tienes [Ollama](https://ollama.com), BRAIN lo detecta y lo usa en su lugar (modelos más grandes y mejores si tu PC lo permite). Se puede forzar uno u otro con la variable `BRAIN_AI_ENGINE` (`auto`, `ollama` o `local`).
 - Despensa, recetas, lista de la compra y gastos domésticos.
 - Integración opcional con [Home Assistant](https://www.home-assistant.io) para luces, interruptores, persianas, climatización y escenas.
 - Integración de luces Smart Life mediante Tuya Cloud; los estados y las órdenes pasan por los servidores de Tuya.
@@ -25,7 +25,7 @@ BRAIN no controla cerraduras, puertas de garaje ni alarmas.
 
 También puedes ejecutar CREAR_SETUP.bat para construir un instalador gráfico. Esa compilación debe hacerse en Windows con Inno Setup instalado.
 
-**Versión actual:** el [release v2.5.2](https://github.com/CafeConFenix/BRAIN/releases) aparecerá cuando su flujo de GitHub Actions pase las pruebas de Windows y compile el instalador. Si prefieres instalar desde el código fuente, descarga el ZIP del repositorio, descomprímelo y ejecuta `INSTALAR.bat`.
+**Versión actual:** el [release v2.5.3](https://github.com/CafeConFenix/BRAIN/releases) aparecerá cuando su flujo de GitHub Actions pase las pruebas de Windows y compile el instalador. Si prefieres instalar desde el código fuente, descarga el ZIP del repositorio, descomprímelo y ejecuta `INSTALAR.bat`.
 
 ## Linux y macOS
 

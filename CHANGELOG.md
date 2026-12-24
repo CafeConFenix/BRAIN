@@ -6,6 +6,12 @@ All relevant BRAIN changes are documented in this file.
 
 ## Unreleased
 
+## [2.5.3] - 2026-12-24
+
+### Changed
+
+* **Better "intermedia" model for the bundled AI.** Replaced Llama-3.2-3B with [Phi-4-mini](https://huggingface.co/microsoft/Phi-4-mini-instruct) (similar size, ~2.5 GB): it's released under the MIT license (the most permissive of the models considered) and Microsoft built it specifically for reasoning and function-calling, which is exactly what BRAIN's tool-call protocol depends on. Compared against current Qwen, Llama, Phi, Gemma and Mistral families; the larger ("completa") and smaller ("rápida") tiers stay Qwen2.5-7B and Qwen2.5-1.5B, which already held up well in that comparison. 2026-era releases (Gemma 4, Qwen3.5, Mistral Small 3.2) were left out for now — their exact downloadable GGUF files couldn't be verified with confidence.
+
 ## [2.5.2] - 2026-12-23
 
 ### Fixed

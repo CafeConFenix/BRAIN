@@ -48,6 +48,20 @@ GITHUB_RELEASE_API = "https://api.github.com/repos/ggml-org/llama.cpp/releases/l
 # that needs the most RAM and answers best to the one that needs the
 # least and answers fastest, in that order (recommend_model() in
 # brain/core/hardware.py picks the first one that fits, so order matters).
+#
+# Picked after comparing current free/open-weight families (Qwen, Llama,
+# Phi, Gemma, Mistral) for this exact job: small enough for a normal CPU,
+# a genuinely permissive license, and strong instruction-following/
+# tool-use, since that's what BRAIN's JSON-in-text tool protocol leans on
+# regardless of whether the model has "native" tool calling.
+#   - Qwen2.5 (Apache 2.0): one of the strongest open-weight families for
+#     following structured/tool-call instructions at small sizes.
+#   - Phi-4-mini (MIT, the most permissive license here): tuned by
+#     Microsoft specifically for reasoning and function-calling, at a
+#     similar footprint to the 3B tier it replaces.
+# Left out for now: newer 2026-era releases (Gemma 4, Qwen3.5, Mistral
+# Small 3.2) couldn't be verified here with a stable, exact GGUF file to
+# download — worth revisiting once that's checkable with confidence.
 MODEL_CATALOG = {
     "qwen2.5-7b": {
         "repo": "bartowski/Qwen2.5-7B-Instruct-GGUF",
@@ -56,10 +70,10 @@ MODEL_CATALOG = {
         "cpu_memory": 16,
         "tier": "completa",
     },
-    "llama-3.2-3b": {
-        "repo": "bartowski/Llama-3.2-3B-Instruct-GGUF",
-        "file": "Llama-3.2-3B-Instruct-Q4_K_M.gguf",
-        "download_gb": 2.0,
+    "phi-4-mini": {
+        "repo": "bartowski/microsoft_Phi-4-mini-instruct-GGUF",
+        "file": "microsoft_Phi-4-mini-instruct-Q4_K_M.gguf",
+        "download_gb": 2.5,
         "cpu_memory": 8,
         "tier": "intermedia",
     },
@@ -72,7 +86,7 @@ MODEL_CATALOG = {
     },
 }
 
-DEFAULT_LOCAL_MODEL = "llama-3.2-3b"
+DEFAULT_LOCAL_MODEL = "phi-4-mini"
 
 # Same shape as brain.core.hardware.LEVELS, so the web interface's
 # model-switcher (recommend_model/alternatives) can work with either

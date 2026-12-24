@@ -185,12 +185,12 @@ class TestLocalEngine(unittest.TestCase):
 
     def test_resolve_model_picks_the_default_if_installed(self):
         local_engine._models_dir().mkdir(parents=True)
-        local_engine.model_path("llama-3.2-3b").write_bytes(b"x")
+        local_engine.model_path("phi-4-mini").write_bytes(b"x")
         local_engine.model_path("qwen2.5-1.5b").write_bytes(b"x")
 
         engine = LocalEngine()
 
-        self.assertEqual(engine.resolve_model(), "llama-3.2-3b")
+        self.assertEqual(engine.resolve_model(), "phi-4-mini")
 
     def test_resolve_model_picks_whatever_is_installed_if_no_default(self):
         local_engine._models_dir().mkdir(parents=True)
@@ -224,7 +224,7 @@ class TestLocalEngine(unittest.TestCase):
 
     def test_send_parses_the_openai_shaped_response(self):
         local_engine._models_dir().mkdir(parents=True)
-        local_engine.model_path("llama-3.2-3b").write_bytes(b"x")
+        local_engine.model_path("phi-4-mini").write_bytes(b"x")
 
         engine = LocalEngine()
 
@@ -262,7 +262,7 @@ class TestLocalEngine(unittest.TestCase):
         process = mock.Mock()
         process.poll.return_value = None
         engine._process = process
-        engine._loaded_model = "llama-3.2-3b"
+        engine._loaded_model = "phi-4-mini"
 
         engine.stop()
 
