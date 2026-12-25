@@ -6,6 +6,12 @@ All relevant BRAIN changes are documented in this file.
 
 ## Unreleased
 
+## [2.6.1] - 2026-12-25
+
+### Fixed
+
+* **Bundled AI couldn't download its engine ("Could not find '...' in the latest llama.cpp release").** Since llama.cpp's v1.0.0 release (November 2026), GitHub's "latest release" is a stable version tag (`v1.x.y`) that carries no binaries at all — just a `nightly-tag.txt` file pointing at the actual numbered build (e.g. `b12421`) that has the real, downloadable files. BRAIN was still building the download filename directly from that `v1.x.y` tag, which never matched any real file. It now follows that pointer to the real build first, and falls back to using the release as-is if a future llama.cpp release ever attaches binaries directly again.
+
 ## [2.6.0] - 2026-12-25
 
 ### Changed

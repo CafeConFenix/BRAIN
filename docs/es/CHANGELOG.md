@@ -6,6 +6,12 @@ Todos los cambios relevantes de BRAIN se documentan en este archivo.
 
 ## Sin publicar
 
+## [2.6.1] - 2026-12-25
+
+### Arreglado
+
+* **La IA incorporada no podía descargar su motor ("No se encontró '...' en la última versión publicada de llama.cpp").** Desde la versión v1.0.0 de llama.cpp (noviembre de 2026), la "última versión" de GitHub es una etiqueta semántica estable (`v1.x.y`) que no trae ningún binario — solo un archivo `nightly-tag.txt` que apunta a la compilación numerada real (p. ej. `b12421`) que sí tiene los archivos descargables. BRAIN seguía construyendo el nombre del archivo a descargar directamente a partir de esa etiqueta `v1.x.y`, que nunca coincidía con ningún archivo real. Ahora sigue ese puntero hasta la compilación real primero, y recurre a usar la versión tal cual si en el futuro llama.cpp vuelve a adjuntar los binarios directamente.
+
 ## [2.6.0] - 2026-12-25
 
 ### Cambiado

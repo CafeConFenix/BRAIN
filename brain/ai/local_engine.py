@@ -42,6 +42,7 @@ from brain.core.config import Config
 from brain.i18n import t
 
 GITHUB_RELEASE_API = "https://api.github.com/repos/ggml-org/llama.cpp/releases/latest"
+GITHUB_RELEASE_TAG_API = "https://api.github.com/repos/ggml-org/llama.cpp/releases/tags/{tag}"
 
 # Well-known instruct models with a direct, stable download link, all
 # quantized Q4_K_M (a balanced quantization). Three tiers, from the one
@@ -164,6 +165,52 @@ def _latest_release():
         raise OllamaError(t("Could not check the latest llama.cpp version: {0}", e)) from e
 
 
+def _release_by_tag(tag):
+    req = request.Request(
+        GITHUB_RELEASE_TAG_API.format(tag=tag),
+        headers={"Accept": "application/vnd.github+json", "User-Agent": "BRAIN"},
+    )
+
+    try:
+        with request.urlopen(req, timeout=20) as response:
+            return json.loads(response.read().decode("utf-8"))
+    except (error.URLError, TimeoutError, socket.timeout, ValueError) as e:
+        raise OllamaError(t("Could not check llama.cpp build '{0}': {1}", tag, e)) from e
+
+
+def _resolve_build_release(release):
+    """
+    Since llama.cpp v1.0.0 (November 2026), the GitHub "latest release" is
+    a stable version tag (v1.x.y) that carries no binaries of its own -
+    just a "nightly-tag.txt" asset pointing at the numbered build (e.g.
+    "b12421") that actually has the downloadable zips. This follows that
+    pointer when it's there. A release that already ships its own binary
+    assets - the style used before v1.0.0, and what would happen again if
+    upstream changes its mind - is returned unchanged.
+    """
+
+    pointer = next(
+        (a for a in release.get("assets", []) if a.get("name") == "nightly-tag.txt"),
+        None,
+    )
+
+    if pointer is None:
+        return release
+
+    req = request.Request(pointer["browser_download_url"], headers={"User-Agent": "BRAIN"})
+
+    try:
+        with request.urlopen(req, timeout=20) as response:
+            build_tag = response.read().decode("utf-8").strip()
+    except (error.URLError, TimeoutError, socket.timeout) as e:
+        raise OllamaError(t("Could not read llama.cpp's nightly-tag.txt: {0}", e)) from e
+
+    if not build_tag:
+        return release
+
+    return _release_by_tag(build_tag)
+
+
 def _download_file(url, dest, progress=None):
     """Streams `url` into `dest`, reporting progress the same way Ollama's downloader does."""
 
@@ -217,7 +264,7 @@ def ensure_binary(progress=None):
     if existing:
         return existing
 
-    release = _latest_release()
+    release = _resolve_build_release(_latest_release())
     tag = release.get("tag_name", "")
     asset_name = _asset_name(tag)
 

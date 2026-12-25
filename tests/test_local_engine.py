@@ -49,6 +49,36 @@ class FakeDownloads:
                     body = server_self.zip_bytes
                 elif self.path == "/model.gguf":
                     body = server_self.gguf_bytes
+                elif self.path == "/release-pointer":
+                    # Since llama.cpp v1.0.0, the "latest" release is a stable
+                    # semver tag with no binaries of its own - just a pointer
+                    # to the real numbered build.
+                    body = json.dumps(
+                        {
+                            "tag_name": "v1.2.0",
+                            "assets": [
+                                {
+                                    "name": "nightly-tag.txt",
+                                    "browser_download_url": f"{server_self.url}/nightly-tag.txt",
+                                }
+                            ],
+                        }
+                    ).encode("utf-8")
+                elif self.path == "/nightly-tag.txt":
+                    body = b"b9999\n"
+                elif self.path.startswith("/release-tag/"):
+                    build_tag = self.path.rsplit("/", 1)[-1]
+                    body = json.dumps(
+                        {
+                            "tag_name": build_tag,
+                            "assets": [
+                                {
+                                    "name": server_self.asset_name,
+                                    "browser_download_url": f"{server_self.url}/asset.zip",
+                                }
+                            ],
+                        }
+                    ).encode("utf-8")
                 else:
                     self.send_response(404)
                     self.end_headers()
@@ -144,6 +174,29 @@ class TestLocalEngine(unittest.TestCase):
         with mock.patch("platform.system", return_value="Plan9"):
             with self.assertRaises(OllamaError):
                 local_engine.ensure_binary()
+
+    def test_ensure_binary_follows_the_nightly_tag_pointer(self):
+        # Since llama.cpp v1.0.0, GitHub's "latest release" (a stable
+        # semver tag) carries no binaries - just a nightly-tag.txt file
+        # pointing at the actual numbered build that has them.
+        server = FakeDownloads(local_engine._asset_name("b9999"), _fake_zip_bytes())
+        server.start()
+
+        try:
+            with mock.patch.object(local_engine, "GITHUB_RELEASE_API", f"{server.url}/release-pointer"), mock.patch.object(
+                local_engine, "GITHUB_RELEASE_TAG_API", f"{server.url}/release-tag/{{tag}}"
+            ):
+                path = local_engine.ensure_binary()
+
+            self.assertTrue(path.exists())
+            self.assertEqual(path.name, _binary_name())
+        finally:
+            server.stop()
+
+    def test_resolve_build_release_returns_unchanged_without_a_pointer(self):
+        release = {"tag_name": "b9999", "assets": [{"name": "llama-b9999-bin-win-cpu-x64.zip"}]}
+
+        self.assertIs(local_engine._resolve_build_release(release), release)
 
     # ------------------------------------------------------------------
     # Model download
