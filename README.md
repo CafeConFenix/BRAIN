@@ -6,7 +6,7 @@
 
 **A private, local-first AI assistant for your home — chat, pantry, shopping, solar energy and smart lights, running on your own PC. Works out of the box with its own bundled AI, or with Ollama if you already have it.**
 
-[![Version](https://img.shields.io/badge/version-2.5.3-5CC8C0?style=for-the-badge)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.6.0-5CC8C0?style=for-the-badge)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-MIT-F6BE55?style=for-the-badge)](LICENSE)
 [![Tests](https://img.shields.io/badge/tests-441%20passed%2C%2010%20skipped-2EA043?style=for-the-badge)](tests)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-0F1722?style=for-the-badge)](#-one-click-install-on-windows)
@@ -47,8 +47,9 @@ BRAIN is a real desktop app: its own window, a tray icon, notifications with you
 
 ## ✨ Key features
 
-### 🪶 Ultralight core — zero pip dependencies
+### 🪶 Ultralight core — practically zero pip dependencies
 - Pure Python 3.9+ standard library: `http.server`, `sqlite3`, `threading`, `zipfile`. Nothing to `pip install` for the core.
+- The one exception is the desktop window itself: [`pywebview`](https://pywebview.flowrl.com/), so BRAIN shows up in its own native window instead of launching Edge or Chrome. `INSTALAR.bat` installs it automatically; if it's ever missing, BRAIN still works, it just opens your default browser instead.
 - Modular by design: drop a file in `brain/modules/` or `brain/tools/builtin/` and it is discovered automatically.
 - Data stays on your disk: SQLite for time series, plain JSON you can open in Notepad for everything else. Atomic writes, daily ZIP backups (last 5 kept), one-sentence restore.
 
@@ -78,7 +79,7 @@ BRAIN is a real desktop app: its own window, a tray icon, notifications with you
 - *"We ran out of rice"* → it lands on the shopping list. Recipes consider your pantry **plus** household basics (oil, salt, flour, water…); missing ingredients go to the shopping list in one step.
 
 ### 🔔 Real desktop app
-- Own window (Edge/Chrome app mode, separate profile, no tabs), tray icon, starts with Windows, single instance.
+- Own native window (via `pywebview` — no Edge, no Chrome, no browser profile or tabs), tray icon, starts with Windows, single instance.
 - Native Windows toasts with **your own sounds** (`.wav`, `.mp3`, `.ogg`, uploaded from Settings), per-type sounds and a do-not-disturb window.
 - Daily summary, reminders, calendar alerts and automation alerts that keep sounding when the window is closed.
 
@@ -102,7 +103,7 @@ BRAIN is a real desktop app: its own window, a tray icon, notifications with you
 | **Smart home, solar energy and sensor alerts via Home Assistant** | 🔌 [Home Assistant](https://www.home-assistant.io) (URL + long-lived token) | ❌ |
 | **Smart Life / Tuya lights** | 🔌 Tuya Cloud project linked to the Smart Life app account | ❌ |
 | **Microphone (speech to text)** | 🔌 [`faster-whisper`](https://github.com/SYSTRAN/faster-whisper) (+ `numpy`), installed on demand from the UI; local, model downloaded once | ❌ |
-| Own app window | Microsoft Edge or Chrome (Edge ships with Windows); falls back to your default browser | ✅ |
+| Own native app window | 🔌 `pywebview` (installed automatically by `INSTALAR.bat`); falls back to your default browser if missing | ❌ |
 
 **First thing to try (no Home Assistant, no microphone needed):** install, open BRAIN and say
 *"Add 6 eggs and 2 litres of milk to the pantry"* → *"What can I cook with what I have?"* → *"Remind me in 20 minutes to take the chicken out"*.
@@ -116,7 +117,7 @@ Hardware: any PC that can run a 4B model works (8 GB RAM); a 12 GB+ NVIDIA GPU u
 
 No terminal, no `pip`, no config files.
 
-**Release status:** the [v2.5.3 release](https://github.com/CafeConFenix/BRAIN/releases) will appear after its GitHub Actions workflow passes the Windows test suite and builds the installer. If you prefer to install from source, download the repository ZIP, extract it and run `INSTALAR.bat`.
+**Release status:** the [v2.6.0 release](https://github.com/CafeConFenix/BRAIN/releases) will appear after its GitHub Actions workflow passes the Windows test suite and builds the installer. If you prefer to install from source, download the repository ZIP, extract it and run `INSTALAR.bat`.
 
 1. **Download** the repo as ZIP and extract it (don't run from inside the ZIP).
 2. **Double-click `INSTALAR.bat`.** It installs Python and Ollama if missing, measures your PC, downloads the best model that fits and creates the **BRAIN** icon on your desktop and Start menu (with the logo), set to start with Windows.
@@ -263,7 +264,7 @@ All optional, via environment variables:
 
 - BRAIN and its AI run locally, with no telemetry. If you connect Smart Life, device status and commands are sent to Tuya Cloud; model inference and other BRAIN data remain on your PC.
 - BRAIN never operates locks, garage doors or alarms, whatever the model says.
-- **Tested vs. unverified:** the latest CI run executed 451 tests: 441 passed and 10 were skipped. CI passed on Ubuntu and Windows. This automated coverage is not a substitute for a real Windows installer and desktop smoke test. The Windows-only shell pieces — tray icon, toast notifications, the Edge app window, the installer `.exe` build and Whisper on real audio — were written to Microsoft's documented behaviour but could not be exercised on a real Windows machine in CI. Bug reports from Windows users are very welcome.
+- **Tested vs. unverified:** the latest CI run executed 451 tests: 441 passed and 10 were skipped. CI passed on Ubuntu and Windows. This automated coverage is not a substitute for a real Windows installer and desktop smoke test. The Windows-only shell pieces — tray icon, toast notifications, the native `pywebview` window, the installer `.exe` build and Whisper on real audio — were written to documented behaviour (Microsoft's for the Windows-only pieces, `pywebview`'s own for the window itself) but could not be exercised on a real Windows machine in CI. The `pywebview` window in particular is new and needs real-world testing on Windows; if it fails to open for any reason, BRAIN falls back to your default browser automatically. Bug reports from Windows users are very welcome.
 
 ---
 

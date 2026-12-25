@@ -186,6 +186,55 @@ function Install-Python {
 }
 
 # ---------------------------------------------------------------------
+# Native window (pywebview)
+# ---------------------------------------------------------------------
+#
+# BRAIN shows itself in its own window via pywebview instead of opening
+# Edge or Chrome. It is the project's only dependency outside the
+# standard library, so it is installed best-effort here: if it cannot
+# be installed, BRAIN still works, it just opens a normal browser tab
+# instead of its own window (see brain/desktop/window.py).
+
+function Install-Pywebview {
+    param($python)
+
+    $prefix = $python.Prefix
+
+    & $python.Exe @prefix -c "import pywebview" 2>$null | Out-Null
+    if ($LASTEXITCODE -eq 0) {
+        return $true
+    }
+
+    # The portable "embeddable" Python does not ship pip; bootstrap it first.
+    & $python.Exe @prefix -m pip --version 2>$null | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        try {
+            Write-Host "Preparing pip for the portable Python..."
+            $getPip = Join-Path $env:TEMP "get-pip.py"
+            Invoke-WebRequest -Uri "https://bootstrap.pypa.io/get-pip.py" -OutFile $getPip -UseBasicParsing
+            & $python.Exe @prefix $getPip --quiet
+            Remove-Item $getPip -ErrorAction SilentlyContinue
+        } catch {
+            Warn "Could not prepare pip: $($_.Exception.Message)"
+            Warn "BRAIN will open in your default browser instead of its own window."
+            return $false
+        }
+    }
+
+    try {
+        Write-Host "Installing BRAIN's native window (pywebview)..."
+        & $python.Exe @prefix -m pip install --quiet --disable-pip-version-check pywebview
+        if ($LASTEXITCODE -eq 0) {
+            Good "Native window ready (pywebview)."
+            return $true
+        }
+    } catch { }
+
+    Warn "Could not install pywebview; BRAIN will open in your default browser instead of its own window."
+    return $false
+}
+
+# ---------------------------------------------------------------------
 # Ollama
 # ---------------------------------------------------------------------
 
@@ -308,6 +357,8 @@ try {
     }
 
     Good "Python ready."
+
+    Install-Pywebview $python | Out-Null
 
     Heading "2/4  Ollama (the local artificial intelligence)"
 

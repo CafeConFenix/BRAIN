@@ -3,8 +3,10 @@ Close BRAIN completely from the outside (CLOSE_BRAIN.bat / `main.py --close`).
 
 It is first asked to quit by itself (that way it removes its tray icon and
 closes its window properly). Only if it does not respond is it killed, and
-then whatever may have been left behind is cleaned up: the tray icon and the
-window.
+then whatever may have been left behind is cleaned up: the tray icon.
+BRAIN's own window lives in its own process (an embedded pywebview window,
+not a separate browser), so killing that process takes the window with it;
+there is no separate browser profile to hunt down any more.
 """
 
 import json
@@ -15,7 +17,7 @@ from pathlib import Path
 from typing import Callable
 
 from brain.core.config import Config
-from brain.desktop import instance, window
+from brain.desktop import instance
 from brain.utils.processes import execute
 
 
@@ -100,7 +102,6 @@ def close_brain(say: Callable[[str], None] = print, wait: float = 12.0) -> int:
     except OSError:
         pass
 
-    window.close_leftovers()
     instance.forget()
     say("BRAIN is closed.")
 

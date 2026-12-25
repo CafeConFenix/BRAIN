@@ -1,186 +1,157 @@
 """
 BRAIN's own window.
 
-It uses Microsoft Edge (it ships with Windows) or Chrome in "app mode": a
-window with no tabs or address bar, with its own profile, separate from your
-usual browser and from Brave. There is nothing to install.
+Shown as a real native window via pywebview, which uses whatever web
+renderer the operating system already has: WebView2 on Windows (part of
+Windows 11 and of an up-to-date Windows 10 - nothing extra to install
+for most people), WebKitGTK on Linux, WKWebView on macOS. BRAIN itself
+does not launch Edge, Chrome or any other browser as a separate program
+any more.
 
-This also has everything needed for the window to behave well: detecting
-whether it is still open, bringing it to the front and closing it completely
-(Edge launches several processes and, if only the first one is killed, the
-window can stay alive).
+If pywebview is missing, or the window can't be created for any reason
+(a PC where none of the above is available, a broken install...), BRAIN
+falls back to opening the page in the system's normal default browser
+instead of refusing to start - see open_window()'s return value.
 """
 
-import os
-import shutil
-import subprocess
-from pathlib import Path
-from typing import List, Optional
+import threading
+from typing import Callable, Optional
 
-from brain.core.config import Config
-from brain.utils.processes import execute, no_window
-
-# Window title: it is the page's <title>.
+# Window title: also used to identify BRAIN's window.
 TITLE = "BRAIN"
 
-
-def _candidates() -> List[Path]:
-    routes: List[Path] = []
-
-    for variable in ("PROGRAMFILES(X86)", "PROGRAMFILES", "LOCALAPPDATA"):
-        base = os.environ.get(variable)
-
-        if base:
-            routes.append(Path(base) / "Microsoft" / "Edge" / "Application" / "msedge.exe")
-
-    for variable in ("PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA"):
-        base = os.environ.get(variable)
-
-        if base:
-            routes.append(Path(base) / "Google" / "Chrome" / "Application" / "chrome.exe")
-
-    for name in ("msedge", "chrome", "google-chrome", "chromium"):
-        found = shutil.which(name)
-
-        if found:
-            routes.append(Path(found))
-
-    return routes
+_window = None
+_lock = threading.Lock()
 
 
-def find_browser() -> Optional[Path]:
-    for path in _candidates():
-        if path.exists():
-            return path
-
-    return None
-
-
-def profile_folder() -> Path:
-    return Path(Config.DATA) / "window"
-
-
-def arguments(browser: Path, url: str, profile: Path) -> List[str]:
-    return [
-        str(browser),
-        f"--app={url}",
-        f"--user-data-dir={profile}",
-        "--window-size=1320,860",
-        "--no-first-run",
-        "--no-default-browser-check",
-        "--disable-features=Translate",
-        # Without this, Edge/Chrome can stay alive in the background after the window closes.
-        "--disable-background-mode",
-        "--disable-session-crashed-bubble",
-        "--hide-crash-restore-bubble",
-    ]
-
-
-def open_window(url: str) -> Optional[subprocess.Popen]:
-    """Opens BRAIN's window. Returns the process, or None if there is no Edge or Chrome."""
-
-    browser = find_browser()
-
-    if browser is None:
-        return None
-
-    profile = profile_folder()
-    profile.mkdir(parents=True, exist_ok=True)
-
-    return subprocess.Popen(
-        arguments(browser, url, profile),
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        stdin=subprocess.DEVNULL,
-        **no_window(),
-    )
-
-
-# ---------------------------------------------------------------- Windows
-
-
-def _find_hwnd() -> int:
-    """Handle of BRAIN's window (0 if it does not exist or this is not Windows)."""
-
-    if os.name != "nt":
-        return 0
+def available() -> bool:
+    """Whether pywebview can be used at all on this installation."""
 
     try:
-        import ctypes
-
-        user = ctypes.windll.user32
-        user.FindWindowW.restype = ctypes.c_void_p
-
-        return int(user.FindWindowW("Chrome_WidgetWin_1", TITLE) or 0)
+        import webview  # noqa: F401
     except Exception:
-        return 0
+        return False
+
+    return True
+
+
+def open_window(
+    url: str,
+    on_closing: Optional[Callable[[], bool]] = None,
+    on_closed: Optional[Callable[[], None]] = None,
+):
+    """
+    Creates BRAIN's window (once) and shows it.
+
+    `on_closing`, if given, is asked right before the window would close:
+    returning True lets it close for good; returning False keeps BRAIN
+    running with the window merely hidden (used for "keep running in the
+    background"). `on_closed` runs once the window has actually gone away.
+
+    Returns the window object on success, or None if it could not be
+    created at all - the caller should fall back to a normal browser tab
+    in that case.
+    """
+
+    global _window
+
+    with _lock:
+        if _window is not None:
+            show(_window)
+            return _window
+
+        try:
+            import webview
+        except Exception:
+            return None
+
+        def _closing():
+            if on_closing is None:
+                return True
+
+            allowed = bool(on_closing())
+
+            if not allowed:
+                hide(window)
+
+            return allowed
+
+        try:
+            window = webview.create_window(
+                TITLE,
+                url,
+                width=1320,
+                height=860,
+                min_size=(900, 600),
+                background_color="#111318",
+            )
+            window.events.closing += _closing
+
+            if on_closed is not None:
+                window.events.closed += on_closed
+        except Exception:
+            return None
+
+        _window = window
+        return window
+
+
+def show(window) -> None:
+    """Brings the window to the front, restoring it if minimized/hidden."""
+
+    if window is None:
+        return
+
+    try:
+        window.restore()
+        window.show()
+    except Exception:
+        pass
+
+
+def hide(window) -> None:
+    if window is None:
+        return
+
+    try:
+        window.hide()
+    except Exception:
+        pass
 
 
 def has_window() -> bool:
-    """True if BRAIN's window is open (even if minimized)."""
+    """True if BRAIN's window exists (even if hidden or minimized)."""
 
-    return _find_hwnd() != 0
+    return _window is not None
 
 
-def bring_to_front() -> bool:
-    """Restores the window if minimized and brings it to the front. False if it could not."""
+def close(window) -> None:
+    """Destroys the window for good."""
 
-    hwnd = _find_hwnd()
-
-    if not hwnd:
-        return False
+    global _window
 
     try:
-        import ctypes
-
-        user = ctypes.windll.user32
-        user.IsIconic.argtypes = [ctypes.c_void_p]
-        user.ShowWindow.argtypes = [ctypes.c_void_p, ctypes.c_int]
-        user.SetForegroundWindow.argtypes = [ctypes.c_void_p]
-
-        if user.IsIconic(hwnd):
-            user.ShowWindow(hwnd, 9)  # SW_RESTORE
-
-        return bool(user.SetForegroundWindow(hwnd))
-    except Exception:
-        return False
-
-
-def close(process: Optional[subprocess.Popen]) -> None:
-    """Closes the window and every process the browser launched."""
-
-    if process is not None:
-        try:
-            if os.name == "nt":
-                execute(["taskkill", "/PID", str(process.pid), "/T", "/F"], capture_output=True, timeout=10)
-            else:
-                process.terminate()
-        except Exception:
-            pass
-
-    close_leftovers()
-
-
-def close_leftovers() -> None:
-    """
-    Kills any Edge/Chrome using BRAIN's own profile.
-
-    Covers the case of a window left alive from a previous run: Edge reuses
-    the process of the same profile and the one we launch ends instantly, so
-    there is no PID to close.
-    """
-
-    if os.name != "nt":
-        return
-
-    profile = str(profile_folder()).replace("'", "''")
-    order = (
-        "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -and "
-        f"$_.CommandLine.Contains('{profile}') }} | "
-        "ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"
-    )
-
-    try:
-        execute(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", order], capture_output=True, timeout=15)
+        if window is not None:
+            window.destroy()
     except Exception:
         pass
+    finally:
+        _window = None
+
+
+def start(debug: bool = False) -> None:
+    """
+    Runs pywebview's own event loop.
+
+    Blocks the calling thread until every window has been destroyed - call
+    it last, from the main thread, once everything else (server, tray,
+    scheduler) is already running in the background. Does nothing if no
+    window was ever created (nothing to show, nothing to wait for).
+    """
+
+    if _window is None:
+        return
+
+    import webview
+
+    webview.start(debug=debug)

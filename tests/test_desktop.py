@@ -129,14 +129,67 @@ class TestDesktop(CaseBrain):
         instance.forget()
         self.assertFalse((Path(Config.DATA) / "brain.instance").exists())
 
-    def test_window_mode_app(self):
-        args = window.arguments(Path("msedge.exe"), "http://127.0.0.1:8765", Path("perfil"))
-        self.assertIn("--app=http://127.0.0.1:8765", args)
-        self.assertTrue(any(a.startswith("--user-data-dir=") for a in args))
+    def tearDown(self):
+        window._window = None
+        super().tearDown()
 
-    def test_without_browser_no_abre(self):
-        with mock.patch.object(window, "find_browser", return_value=None):
-            self.assertIsNone(window.open_window("http://127.0.0.1:8765"))
+    def test_without_pywebview_no_abre(self):
+        # pywebview is not installed in this environment, so this exercises
+        # the real fallback path (the caller must then open a normal browser
+        # tab instead) rather than a mocked one.
+        self.assertFalse(window.available())
+        self.assertIsNone(window.open_window("http://127.0.0.1:8765"))
+
+    def test_open_window_reuses_the_existing_one(self):
+        fake = mock.MagicMock()
+        fake_webview = mock.Mock(create_window=mock.Mock(return_value=fake))
+
+        with mock.patch.dict("sys.modules", {"webview": fake_webview}):
+            first = window.open_window("http://127.0.0.1:8765")
+            second = window.open_window("http://127.0.0.1:8765")
+
+        self.assertIs(first, fake)
+        self.assertIs(second, fake)
+        fake_webview.create_window.assert_called_once()  # not recreated the 2nd time
+        fake.restore.assert_called_once()  # the 2nd call just brings it to front
+
+    def test_on_closing_false_hides_instead_of_closing(self):
+        fake = mock.MagicMock()
+        fake_webview = mock.Mock(create_window=mock.Mock(return_value=fake))
+        original_closing = fake.events.closing  # += replaces the attribute
+
+        with mock.patch.dict("sys.modules", {"webview": fake_webview}):
+            window.open_window("http://127.0.0.1:8765", on_closing=lambda: False)
+            closing_handler = original_closing.__iadd__.call_args[0][0]
+            allowed = closing_handler()
+
+        self.assertFalse(allowed)
+        fake.hide.assert_called_once()
+
+    def test_on_closing_true_lets_it_close(self):
+        fake = mock.MagicMock()
+        fake_webview = mock.Mock(create_window=mock.Mock(return_value=fake))
+        original_closing = fake.events.closing  # += replaces the attribute
+
+        with mock.patch.dict("sys.modules", {"webview": fake_webview}):
+            window.open_window("http://127.0.0.1:8765", on_closing=lambda: True)
+            closing_handler = original_closing.__iadd__.call_args[0][0]
+            allowed = closing_handler()
+
+        self.assertTrue(allowed)
+        fake.hide.assert_not_called()
+
+    def test_close_resets_state_so_a_new_window_can_be_opened(self):
+        fake = mock.MagicMock()
+        fake_webview = mock.Mock(create_window=mock.Mock(return_value=fake))
+
+        with mock.patch.dict("sys.modules", {"webview": fake_webview}):
+            window.open_window("http://127.0.0.1:8765")
+            window.close(fake)
+
+        fake.destroy.assert_called_once()
+        self.assertFalse(window.has_window())
+        window.close(None)  # must not fail without a window either
 
     def test_command_autostart(self):
         order = autostart.command(Path("C:/BRAIN"))
@@ -180,7 +233,7 @@ class TestDesktop(CaseBrain):
             i18n.reset()
 
     def test_version(self):
-        self.assertEqual(Config.VERSION, "2.5.3")
+        self.assertEqual(Config.VERSION, "2.6.0")
 
 
 class TestPackage(unittest.TestCase):
@@ -275,13 +328,6 @@ class TestShutdownClean(CaseBrain):
         tray.stop()
         fake.kill.assert_called_once()
 
-    def test_window_no_deja_leftovers(self):
-        args = window.arguments(Path("msedge.exe"), "http://127.0.0.1:8765", Path("perfil"))
-        self.assertIn("--disable-background-mode", args)
-        window.close(None)  # no falla sin ventana ni en Linux
-        self.assertFalse(window.has_window())
-        self.assertFalse(window.bring_to_front())
-
     def test_processes_without_window(self):
         from brain.utils import processes
 
@@ -353,18 +399,27 @@ class TestShutdownClean(CaseBrain):
     # ---- el bucle principal del programa de escritorio ----
 
     def run_app(self, saved_background, window_closes):
+        """
+        Simulates a run of the desktop app with pywebview mocked out: the
+        window is a bare object, `open_window` captures the on_closing/
+        on_closed callbacks app.py registers, and `start` blocks (like the
+        real pywebview event loop would) until `close` is called - either
+        because the simulated close was allowed through, or because the
+        test falls back to the tray's "quit" action.
+        """
+
         from brain.desktop import app, preferences
 
         preferences.save(background=saved_background)
-        actions = {}
         server = mock.Mock()
         server.serve_forever.side_effect = lambda: time.sleep(30)
-        process = mock.Mock()
-        process.poll.side_effect = lambda: 0 if window_closes.is_set() else None
+        fake_window = mock.Mock()
         tray = mock.Mock()
         tray.start.return_value = True
         tray.active.return_value = True
         result = {}
+        captured = {}
+        closed_event = threading.Event()
 
         def create(brain, port, actions=None, settings=None):
             self.assertIn("background", actions)
@@ -373,18 +428,38 @@ class TestShutdownClean(CaseBrain):
 
             return server, 8765
 
+        def fake_open_window(url, on_closing=None, on_closed=None):
+            captured["on_closing"] = on_closing
+            captured["on_closed"] = on_closed
+
+            return fake_window
+
+        def fake_close(window):
+            closed_event.set()
+
+        def fake_start(debug=False):
+            closed_event.wait(10)
+
         with mock.patch("brain.web.server.create_server", create), \
                 mock.patch("brain.cli.prepare_ai"), \
                 mock.patch("brain.core.scheduler.start_scheduler"), \
                 mock.patch.object(app, "Tray", return_value=tray), \
-                mock.patch.object(app.window, "open_window", return_value=process), \
-                mock.patch.object(app.window, "has_window", return_value=False), \
-                mock.patch.object(app.window, "bring_to_front", return_value=False), \
-                mock.patch.object(app.window, "close") as close:
+                mock.patch.object(app.window, "open_window", side_effect=fake_open_window), \
+                mock.patch.object(app.window, "hide"), \
+                mock.patch.object(app.window, "start", side_effect=fake_start), \
+                mock.patch.object(app.window, "close", side_effect=fake_close) as close:
             thread = threading.Thread(target=lambda: result.setdefault("code", app.execute(self.brain, 8765)), daemon=True)
             thread.start()
-            time.sleep(1.5)
-            window_closes.set()  # el usuario cierra la ventana
+            time.sleep(1.0)
+
+            # el usuario cierra la ventana (botón de cerrar del sistema)
+            allowed = captured["on_closing"]()
+
+            if allowed:
+                captured["on_closed"]()
+                closed_event.set()  # as real pywebview would once it's actually gone
+
+            window_closes.set()
             thread.join(timeout=4)
 
             if thread.is_alive():
@@ -406,4 +481,4 @@ class TestShutdownClean(CaseBrain):
         self.assertEqual(result.get("code"), 0)
         self.assertTrue(closes.is_set())
         tray.stop.assert_called_once()
-        close.assert_called_once()
+        self.assertTrue(close.called)  # closed via "quit" and again in the cleanup; both are harmless

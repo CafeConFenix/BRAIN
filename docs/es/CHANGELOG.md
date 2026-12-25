@@ -6,6 +6,17 @@ Todos los cambios relevantes de BRAIN se documentan en este archivo.
 
 ## Sin publicar
 
+## [2.6.0] - 2026-12-25
+
+### Cambiado
+
+* **BRAIN ya no se abre en Edge ni en Chrome.** Ahora se muestra en su propia ventana nativa mediante [`pywebview`](https://pywebview.flowrl.com/), que usa el motor web que ya trae el sistema operativo (WebView2 en Windows — viene con Windows 11 y con Windows 10 actualizado). No se lanza ningún proceso de navegador externo ni se crea ningún perfil de navegador aparte. `INSTALAR.bat` instala `pywebview` automáticamente (incluyendo preparar `pip` primero para la opción de Python portable, que no lo trae de serie); si en algún momento falta o no logra crear la ventana, BRAIN recurre a abrir tu navegador por defecto, así que nunca deja de arrancar.
+* Es la primera dependencia de BRAIN fuera de la biblioteca estándar de Python, y una excepción deliberada y declarada a la regla de "solo biblioteca estándar" del núcleo — solo afecta a la ventana del escritorio, no al núcleo, que sigue sin dependencias.
+
+### Limitaciones conocidas
+
+* La nueva ventana con `pywebview` es un cambio en el ciclo de vida de una ventana gráfica de Windows que no se ha podido probar en una máquina Windows real durante el desarrollo (se ha construido y probado en un entorno Linux sin servidor gráfico). Está escrita según el comportamiento documentado de `pywebview` y la batería de pruebas automáticas pasa, pero todavía hace falta probarla de verdad en Windows — por favor, avisa si ves algo raro.
+
 ## [2.5.3] - 2026-12-24
 
 ### Cambiado

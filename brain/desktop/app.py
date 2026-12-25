@@ -27,22 +27,28 @@ def execute(brain, port: int, background: bool = False) -> int:
 
         return 0
 
-    state = {"window": None, "view": False}
+    state = {"window": None, "with_tray": False}
     quit_app = threading.Event()
     lock = threading.Lock()
 
+    def on_closing() -> bool:
+        # Returning False keeps BRAIN running with the window just hidden
+        # (reopened from the tray icon); True lets it really close.
+        has_icon = state["with_tray"] and tray.active()
+
+        if has_icon and preferences.read()["background"]:
+            logger.system("Window closed; BRAIN keeps running in the background")
+            return False
+
+        quit_app.set()
+        return True
+
+    def on_closed() -> None:
+        quit_app.set()
+
     def show() -> None:
         with lock:
-            if window.bring_to_front():
-                return  # already open: just bring it to the front
-
-            process = state["window"]
-
-            if process is not None and process.poll() is None:
-                return  # it is opening
-
-            state["view"] = False
-            state["window"] = window.open_window(url)
+            state["window"] = window.open_window(url, on_closing=on_closing, on_closed=on_closed)
 
             if state["window"] is None:
                 webbrowser.open(url)
@@ -80,7 +86,7 @@ def execute(brain, port: int, background: bool = False) -> int:
             "mute": mute,
             "autostart": toggle_autostart,
             "background": toggle_background,
-            "quit": quit_app.set,
+            "quit": lambda: (quit_app.set(), window.close(state["window"])),
         },
         settings=settings,
     )
@@ -100,45 +106,28 @@ def execute(brain, port: int, background: bool = False) -> int:
 
         if sig is not None:
             try:
-                signal.signal(sig, lambda *_: quit_app.set())
+                signal.signal(sig, lambda *_: (quit_app.set(), window.close(state["window"])))
             except (ValueError, OSError):
                 pass  # only works from the main thread
 
     tray = Tray(ICON, port)
     with_tray = tray.start()
+    state["with_tray"] = with_tray
 
     if not background or not with_tray:
         show()
+    else:
+        # Starting silently in the tray: the window is still created (hidden)
+        # so pywebview's loop below has something to run, but nothing pops up
+        # and no browser tab opens if pywebview itself isn't available.
+        state["window"] = window.open_window(url, on_closing=on_closing, on_closed=on_closed)
+        window.hide(state["window"])
 
     try:
-        while not quit_app.wait(1):
-            process = state["window"]
-
-            if process is None:
-                continue
-
-            opened = process.poll() is None or window.has_window()
-
-            if opened:
-                state["view"] = True
-                continue
-
-            if not state["view"]:
-                # Edge handed the window to one of its other processes and ours ended
-                # right away, or it has not shown signs of life yet: there is no way to
-                # tell, so it is not closed.
-                continue
-
-            # The window has been closed.
-            has_icon = with_tray and tray.active()
-
-            if has_icon and preferences.read()["background"]:
-                state["window"] = None  # BRAIN keeps running in the background; the icon reopens it
-                logger.system("Window closed; BRAIN keeps running in the background")
-                continue
-
-            logger.system("Window closed; closing BRAIN")
-            break
+        if state["window"] is not None:
+            window.start()  # blocks here (main thread) until the window is destroyed
+        else:
+            quit_app.wait()
     except KeyboardInterrupt:
         pass
     finally:
