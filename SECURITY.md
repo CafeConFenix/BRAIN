@@ -16,6 +16,6 @@ Please do **not** open a public issue for a security problem. Use GitHub's priva
 
 ## Things worth knowing
 
-- Home Assistant and Tuya credentials are stored locally.
-- Tuya device commands and status requests go to Tuya Cloud when that integration is configured.
-- The language model runs locally through Ollama.
+- Home Assistant credentials are stored locally.
+- Device commands and status requests go through Home Assistant when that integration is configured.
+- The language model runs locally, either through BRAIN's own bundled engine or through Ollama.

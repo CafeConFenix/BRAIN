@@ -691,23 +691,6 @@
       <button type="button" class="secundario" id="btnAsistente" style="display:none" data-i18n="Asistente: Home Assistant y energía">Asistente: Home Assistant y energía</button>
     </div>
 
-    <h3>Tuya / Smart Life</h3>
-    <p>Conecta el proyecto de Tuya Cloud que hayas vinculado a tu cuenta de Smart Life. BRAIN guardará las claves en este PC y consultará la nube de Tuya.</p>
-    <details class="como"><summary>¿Cómo consigo las claves?</summary>
-      <ol>
-        <li>En <a href="https://iot.tuya.com/" target="_blank" rel="noopener">Tuya IoT Platform</a>, crea un proyecto Cloud Development para hogar inteligente y elige el centro de datos de Europa.</li>
-        <li>Activa las APIs de dispositivos y vincula tu cuenta de Smart Life escaneando el QR del proyecto desde la app.</li>
-        <li>Copia el Access ID y el Access Secret del proyecto. No uses la contraseña de Smart Life.</li>
-      </ol>
-    </details>
-    <label class="campo">Región de Tuya
-      <select id="tuyaRegion"><option value="eu">Europa</option><option value="us">Estados Unidos</option><option value="cn">China</option><option value="in">India</option></select>
-    </label>
-    <label class="campo">Access ID<input type="text" id="tuyaId" autocomplete="off" spellcheck="false"></label>
-    <label class="campo">Access Secret<input type="password" id="tuyaSecret" autocomplete="new-password"></label>
-    <p id="tuyaEstado" class="pista" role="status" aria-live="polite"></p>
-    <button type="button" class="secundario" id="tuyaGuardar">Probar y conectar Smart Life</button>
-
     <h3 data-i18n="Sonidos de los avisos">Sonidos de los avisos</h3>
     <p data-i18n="Sube un sonido (.wav, .mp3 u .ogg, máximo 3 MB) y elige cuál suena para cada tipo de aviso.">Sube un sonido (.wav, .mp3 u .ogg, máximo 3 MB) y elige cuál suena para cada tipo de aviso.</p>
     <div id="listaSonidos" class="ajuste-lista"></div>
@@ -1184,7 +1167,7 @@ async function refrescarDispositivos() {
     const r = await api("/api/devices");
     vaciar(caja); vaciar(escenas);
     if (!r.connected) {
-      const p = el("p", "vacio", T("Conecta Home Assistant o Tuya / Smart Life en Ajustes para ver y controlar tus dispositivos."));
+      const p = el("p", "vacio", T("Conecta Home Assistant en Ajustes para ver y controlar tus dispositivos."));
       const b = el("button", "suave", T("Conectar ahora")); b.type = "button";
       b.addEventListener("click", () => abrirAsistente(1));
       p.appendChild(b);
@@ -1373,8 +1356,8 @@ $("formImportar").addEventListener("submit", async (ev) => {
     refrescarPanel();
   } catch (e) { aviso(e.message, true); $("confirmarImportar").disabled = false; }
 });
-$("importarDespensa").addEventListener("click", () => abrirImportar("despensa"));
-$("importarCompra").addEventListener("click", () => abrirImportar("compra"));
+$("importarDespensa").addEventListener("click", () => abrirImportar("pantry"));
+$("importarCompra").addEventListener("click", () => abrirImportar("shopping"));
 confirmar($("vaciarCompra"), () => quitar("/api/shopping/clear", {}, T("Lista de la compra vaciada")), T("Vaciar"));
 confirmar($("vaciarDespensa"), () => quitar("/api/inventory/clear", {}, T("Despensa vaciada")), T("Vaciar"));
 
@@ -2514,11 +2497,6 @@ async function cargarAjustes() {
     $("swArranque").setAttribute("aria-checked", String(!!datos.autostart));
   } catch (e) { /* sin modo escritorio */ }
   $("btnAsistente").style.display = "";
-  try {
-    const config = await api("/api/config/state");
-    $("tuyaEstado").textContent = config.tuya.configured ? "Smart Life está conectado. BRAIN mostrará sus luces compatibles." : "Pendiente de conectar.";
-    $("tuyaRegion").value = config.tuya.region || "eu";
-  } catch (e) { $("tuyaEstado").textContent = e.message; }
 }
 
 $("selIdioma").addEventListener("change", () => aplicarIdioma($("selIdioma").value, true));
@@ -2541,16 +2519,6 @@ $("archivoSonido").onchange = async (ev) => {
     if (!r.ok) throw new Error(d.error || T("No se pudo subir"));
     pintarSonidos(d); aviso(T("Sonido añadido"));
   } catch (e) { aviso(e.message, true); }
-};
-$("tuyaGuardar").onclick = async () => {
-  const b = $("tuyaGuardar"); b.disabled = true; $("tuyaEstado").textContent = "Comprobando proyecto y dispositivos de Smart Life…";
-  try {
-    const r = await enviarJSON("/api/config/tuya/save", { access_id: $("tuyaId").value, access_secret: $("tuyaSecret").value, region: $("tuyaRegion").value });
-    $("tuyaId").value = ""; $("tuyaSecret").value = "";
-    $("tuyaEstado").textContent = "Conectado. Se han encontrado " + r.devices + " dispositivos.";
-    aviso("Smart Life conectado"); refrescarDispositivos();
-  } catch (e) { $("tuyaEstado").textContent = e.message; }
-  b.disabled = false;
 };
 [["swFondo", "background"], ["swArranque", "autostart"]].forEach(([id, accion]) => {
   $(id).onclick = async () => {

@@ -6,6 +6,16 @@ All relevant BRAIN changes are documented in this file.
 
 ## Unreleased
 
+## [2.7.1] - 2026-12-26
+
+### Fixed
+
+* **Importing a list into the pantry or into the shopping list did nothing.** Both buttons called the import dialog with the Spanish words "despensa"/"compra", which didn't match the dialog's actual destination options ("pantry"/"shopping"); the mismatch threw a script error before the dialog could even open. Fixed.
+
+### Removed
+
+* **Tuya / Smart Life integration.** It only ever worked through a Tuya Cloud developer project linked to the Smart Life app — extra friction for something that didn't need to be a separate integration. Home Assistant already talks to Tuya/Smart Life (and dozens of other brands) through its own local network auto-discovery, the same way a voice assistant like Alexa would, so BRAIN now only ever talks to Home Assistant for smart-home devices. Nothing else changes for anyone who was already using Home Assistant. `SMART_LIFE_SETUP.md` has been removed; see `SMART_HOME_GUIDE.md` for connecting Home Assistant (and, through it, Tuya/Smart Life devices).
+
 ## [2.7.0] - 2026-12-26
 
 ### Added

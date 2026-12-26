@@ -6,6 +6,16 @@ Todos los cambios relevantes de BRAIN se documentan en este archivo.
 
 ## Sin publicar
 
+## [2.7.1] - 2026-12-26
+
+### Arreglado
+
+* **Importar una lista a la despensa o a la lista de la compra no hacía nada.** Los dos botones abrían el diálogo de importar con las palabras "despensa"/"compra", que no coincidían con las opciones reales del diálogo ("pantry"/"shopping" en el código); ese desajuste lanzaba un error de script antes de que el diálogo llegara siquiera a abrirse. Arreglado.
+
+### Eliminado
+
+* **Integración con Tuya / Smart Life.** Solo funcionaba a través de un proyecto de Tuya Cloud vinculado a la cuenta de la app Smart Life — una fricción de más para algo que no necesitaba ser una integración aparte. Home Assistant ya habla con Tuya/Smart Life (y con decenas de otras marcas) mediante su propio descubrimiento automático en la red local, igual que haría un asistente de voz como Alexa, así que BRAIN ahora solo habla con Home Assistant para los dispositivos domóticos. Nada cambia para quien ya usara Home Assistant. Se ha eliminado `SMART_LIFE_SETUP.md`; consulta `SMART_HOME_GUIDE.md` para conectar Home Assistant (y, a través de él, los dispositivos Tuya/Smart Life).
+
 ## [2.7.0] - 2026-12-26
 
 ### Añadido

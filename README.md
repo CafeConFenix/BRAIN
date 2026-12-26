@@ -6,7 +6,7 @@
 
 **A private, local-first AI assistant for your home — chat, pantry, shopping, solar energy and smart lights, running on your own PC. Works out of the box with its own bundled AI, or with Ollama if you already have it.**
 
-[![Version](https://img.shields.io/badge/version-2.7.0-5CC8C0?style=for-the-badge)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.7.1-5CC8C0?style=for-the-badge)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-MIT-F6BE55?style=for-the-badge)](LICENSE)
 [![Tests](https://img.shields.io/badge/tests-441%20passed%2C%2010%20skipped-2EA043?style=for-the-badge)](tests)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-0F1722?style=for-the-badge)](#-one-click-install-on-windows)
@@ -66,14 +66,11 @@ BRAIN is a real desktop app: its own window, a tray icon, notifications with you
 - Lights, switches, fans, blinds, climate and scenes, with on/off switches in the panel.
 - **Safety by design**: locks, garage doors, alarms and doors are never controllable.
 - Natural-language automations: *"when the panels pass 3 kW, notify me"*, *"every night at 23:30 turn off the lights"*.
+- BRAIN only talks to Home Assistant, not to each brand directly — Home Assistant's own auto-discovery is what finds devices on your network (Philips Hue, Tuya/Smart Life, Shelly, Chromecast, Sonos, Zigbee/Z-Wave and many more), the same way a voice assistant like Alexa would; whatever you expose there shows up in BRAIN with no separate setup.
 
 ### ☀️ Real-time solar energy
 - Auto-detects your inverter and meter sensors: production, house consumption, grid import/export, battery.
 - History in SQLite and an optimizer that tells you which hours have spare solar for the washing machine or dishwasher.
-
-### 💡 Smart Life / Tuya lights
-- Connect a Tuya Cloud project linked to your Smart Life app account. BRAIN discovers compatible lights and can switch them and adjust reported brightness.
-- Tuya commands currently use Tuya Cloud; local-only Tuya control is not included yet. Setup: [`SMART_LIFE_SETUP.md`](SMART_LIFE_SETUP.md).
 
 ### 🥫 Pantry, recipes & shopping
 - Paste a messy list (`Milk, 2 units` / `2 x eggs`) and it is parsed into your pantry, fridge or freezer.
@@ -102,7 +99,6 @@ BRAIN is a real desktop app: its own window, a tray icon, notifications with you
 | **Natural-language chat, recipes, tool calling, automations by voice/text** | 🔌 [Ollama](https://ollama.com) + one model | ❌ |
 | Reading a scale screenshot | 🔌 Ollama + a vision-capable model | ❌ |
 | **Smart home, solar energy and sensor alerts via Home Assistant** | 🔌 [Home Assistant](https://www.home-assistant.io) (URL + long-lived token) | ❌ |
-| **Smart Life / Tuya lights** | 🔌 Tuya Cloud project linked to the Smart Life app account | ❌ |
 | **Microphone (speech to text)** | 🔌 [`faster-whisper`](https://github.com/SYSTRAN/faster-whisper) (+ `numpy`), installed on demand from the UI; local, model downloaded once | ❌ |
 | Own native app window | 🔌 `pywebview` (installed automatically by `INSTALAR.bat`); falls back to your default browser if missing | ❌ |
 
@@ -118,7 +114,7 @@ Hardware: any PC that can run a 4B model works (8 GB RAM); a 12 GB+ NVIDIA GPU u
 
 No terminal, no `pip`, no config files.
 
-**Release status:** the [v2.7.0 release](https://github.com/CafeConFenix/BRAIN/releases) will appear after its GitHub Actions workflow passes the Windows test suite and builds the installer. If you prefer to install from source, download the repository ZIP, extract it and run `INSTALAR.bat`.
+**Release status:** the [v2.7.1 release](https://github.com/CafeConFenix/BRAIN/releases) will appear after its GitHub Actions workflow passes the Windows test suite and builds the installer. If you prefer to install from source, download the repository ZIP, extract it and run `INSTALAR.bat`.
 
 1. **Download** the repo as ZIP and extract it (don't run from inside the ZIP).
 2. **Double-click `INSTALAR.bat`.** It installs Python and Ollama if missing, measures your PC, downloads the best model that fits and creates the **BRAIN** icon on your desktop and Start menu (with the logo), set to start with Windows.
@@ -183,7 +179,7 @@ What the compose file does, in plain terms:
 - **`ollama`**: runs Ollama itself, with its models stored in the `ollama_data` volume so they survive container rebuilds. If you have an NVIDIA GPU, uncomment the `deploy:` block in `docker-compose.yml` (needs the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) installed on the host) so it runs on the GPU instead of the CPU.
 - **`brain`**: builds BRAIN's image from the included `Dockerfile` and talks to the `ollama` container over Docker's internal network (`BRAIN_OLLAMA_URL=http://ollama:11434`) — no setup needed on your part. Its own data (pantry, chat history, backups…) lives in the `brain_data` volume, and port `8765` is published to your machine so you can open it from a browser.
 
-Home Assistant and Tuya Cloud work the same way as on Windows: open the web UI's Settings panel and connect them there, no extra container needed.
+Home Assistant works the same way as on Windows: open the web UI's Settings panel and connect it there, no extra container needed.
 
 **What doesn't apply in a container:** the desktop window, tray icon and Windows notifications (there's no desktop to show them on — you'll use the web UI instead), and the microphone (it would need the host's audio devices passed through, which varies a lot by setup; if you need voice, Option A above is simpler).
 
@@ -224,7 +220,7 @@ BRAIN/
 │   ├── ai/                     # Ollama client, tool-calling loop, vision, tool filtering
 │   ├── modules/                # pantry, shopping, energy, domotics, alerts, backups, documents...
 │   ├── tools/builtin/          # the 105 tools exposed to the model
-│   ├── integrations/           # Home Assistant REST and Tuya Cloud clients
+│   ├── integrations/           # Home Assistant REST client
 │   ├── voice/                  # conversations + local Whisper (windowed-sinc resampling)
 │   ├── web/                    # local http.server UI and PWA
 │   └── escritorio/             # app window, tray icon, autostart, single instance
@@ -263,7 +259,7 @@ All optional, via environment variables:
 
 ## 🔒 Privacy & honesty
 
-- BRAIN and its AI run locally, with no telemetry. If you connect Smart Life, device status and commands are sent to Tuya Cloud; model inference and other BRAIN data remain on your PC.
+- BRAIN and its AI run locally, with no telemetry. If you connect Home Assistant, device status and commands go through it; model inference and other BRAIN data remain on your PC.
 - BRAIN never operates locks, garage doors or alarms, whatever the model says.
 - **Tested vs. unverified:** the latest CI run executed 464 tests: 454 passed and 10 were skipped. CI passed on Ubuntu and Windows. This automated coverage is not a substitute for a real Windows installer and desktop smoke test. The Windows-only shell pieces — tray icon, toast notifications, the native `pywebview` window, the installer `.exe` build and Whisper on real audio — were written to documented behaviour (Microsoft's for the Windows-only pieces, `pywebview`'s own for the window itself) but could not be exercised on a real Windows machine in CI. The `pywebview` window in particular is new and needs real-world testing on Windows; if it fails to open for any reason, BRAIN falls back to your default browser automatically. Bug reports from Windows users are very welcome.
 
@@ -272,7 +268,6 @@ All optional, via environment variables:
 ## 📚 Documentation
 
 - [`WINDOWS_GUIDE.md`](WINDOWS_GUIDE.md) — step-by-step Windows guide and troubleshooting
-- [`SMART_LIFE_SETUP.md`](SMART_LIFE_SETUP.md) — connect Tuya Cloud to Smart Life
 - [`SMART_HOME_GUIDE.md`](SMART_HOME_GUIDE.md) — connecting Home Assistant
 - [`CHANGELOG.md`](CHANGELOG.md) · [`docs/ROADMAP.md`](docs/ROADMAP.md)
 - [`README.es.md`](README.es.md) — the previous Spanish README
