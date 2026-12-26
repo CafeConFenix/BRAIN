@@ -6,6 +6,17 @@ All relevant BRAIN changes are documented in this file.
 
 ## Unreleased
 
+## [2.7.0] - 2026-12-26
+
+### Added
+
+* **The bundled AI now uses your NVIDIA GPU automatically, when it helps.** On Windows, if a usable NVIDIA card (enough VRAM for the chosen model) is detected, BRAIN downloads llama.cpp's CUDA build and offloads every layer of the model to the card instead of running on the CPU. llama.cpp does not publish an official prebuilt CUDA binary for Linux, and macOS's regular build already includes Metal for Apple Silicon, so neither needed a separate download. Everywhere else — no NVIDIA card, not enough VRAM, or the GPU build failing to start for any reason — BRAIN automatically falls back to the plain CPU build it already used, so it keeps working either way, just faster when it can.
+* Each bundled model now also records how much VRAM it needs (in addition to how much RAM it needs), so the same hardware-aware recommendation logic used for RAM now reasons about GPU fit for the bundled engine too, not just for Ollama.
+
+### Known limitations
+
+* This could not be tested on a real NVIDIA GPU during development (this sandbox has none); it's written to llama.cpp's documented release layout and the full test suite passes with everything mocked, but it genuinely needs real-world testing on a Windows PC with an NVIDIA card. If the GPU build doesn't work for you, BRAIN should fall back to the CPU build with no interruption — please report it either way.
+
 ## [2.6.1] - 2026-12-25
 
 ### Fixed

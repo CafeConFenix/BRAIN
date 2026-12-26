@@ -11,9 +11,15 @@ talks to it exactly the way it talks to Ollama.
 
 Design choices worth knowing about:
 
-- Only a plain CPU build is downloaded. It works on any Windows, Linux or
-  macOS machine with no extra drivers, at the cost of being slower than a
-  GPU build would be. GPU acceleration can be added later.
+- GPU acceleration (CUDA) is used automatically when it helps: on Windows,
+  with an NVIDIA card that has enough VRAM for the model in question,
+  llama.cpp's prebuilt CUDA binary is downloaded and every layer is
+  offloaded to the card. llama.cpp does not publish an official prebuilt
+  CUDA binary for Linux, and macOS's regular build already includes Metal
+  (Apple's own GPU API) for Apple Silicon, so neither needs a separate
+  download. Everywhere else - no NVIDIA card, not enough VRAM, or the GPU
+  binary failing for any reason - BRAIN automatically falls back to the
+  plain CPU build, which works on any machine with no extra drivers.
 - The bundled models are asked for answers in BRAIN's own text format for
   tool calls (see brain/ai/brain_ai.py's "text mode"), not the engine's
   native "tool calling". That format works with any chat model and has
@@ -38,11 +44,18 @@ import zipfile
 from urllib import error, request
 
 from brain.ai.ollama import NoToolsError, OllamaError, _show_progress, strip_thinking
+from brain.core import hardware
 from brain.core.config import Config
 from brain.i18n import t
 
 GITHUB_RELEASE_API = "https://api.github.com/repos/ggml-org/llama.cpp/releases/latest"
 GITHUB_RELEASE_TAG_API = "https://api.github.com/repos/ggml-org/llama.cpp/releases/tags/{tag}"
+
+# CUDA toolkit version used for the Windows GPU build: the one with the
+# widest compatibility across NVIDIA cards (GTX 10-series and newer).
+# llama.cpp's Windows CUDA zip does not bundle the CUDA runtime DLLs; a
+# second, separate "cudart" package has to be downloaded alongside it.
+CUDA_VERSION = "12.4"
 
 # Well-known instruct models with a direct, stable download link, all
 # quantized Q4_K_M (a balanced quantization). Three tiers, from the one
@@ -69,6 +82,7 @@ MODEL_CATALOG = {
         "file": "Qwen2.5-7B-Instruct-Q4_K_M.gguf",
         "download_gb": 4.7,
         "cpu_memory": 16,
+        "gpu_memory": 8,
         "tier": "completa",
     },
     "phi-4-mini": {
@@ -76,6 +90,7 @@ MODEL_CATALOG = {
         "file": "microsoft_Phi-4-mini-instruct-Q4_K_M.gguf",
         "download_gb": 2.5,
         "cpu_memory": 8,
+        "gpu_memory": 4,
         "tier": "intermedia",
     },
     "qwen2.5-1.5b": {
@@ -83,6 +98,7 @@ MODEL_CATALOG = {
         "file": "Qwen2.5-1.5B-Instruct-Q4_K_M.gguf",
         "download_gb": 1.0,
         "cpu_memory": 4,
+        "gpu_memory": 2,
         "tier": "rapida",
     },
 }
@@ -91,16 +107,17 @@ DEFAULT_LOCAL_MODEL = "phi-4-mini"
 
 # Same shape as brain.core.hardware.LEVELS, so the web interface's
 # model-switcher (recommend_model/alternatives) can work with either
-# catalog without caring which AI is active. CPU-only for now, so
-# gpu_memory is always None (the GPU path is simply never chosen).
-# "tier" is extra (not read by recommend_model/alternatives) and lets
-# the web interface label each option (slow-but-complete, in-between,
-# fast-but-worse) instead of just listing bare model names.
+# catalog without caring which AI is active. "gpu_memory" is how much
+# VRAM is needed to run that model fully offloaded to an NVIDIA card
+# (see _want_gpu); "tier" is extra (not read by recommend_model/
+# alternatives) and lets the web interface label each option
+# (slow-but-complete, in-between, fast-but-worse) instead of just
+# listing bare model names.
 LOCAL_LEVELS = tuple(
     {
         "label": key,
         "download_state": entry["download_gb"],
-        "gpu_memory": None,
+        "gpu_memory": entry["gpu_memory"],
         "cpu_memory": entry["cpu_memory"],
         "tier": entry["tier"],
     }
@@ -112,8 +129,11 @@ LOCAL_LEVELS = tuple(
 ENGINE_PORT = 8734
 
 
-def _binary_dir():
-    return Config.DATA / "ai" / "engine"
+def _binary_dir(want_gpu=False):
+    # CPU and GPU builds are kept in separate subfolders so switching
+    # between them (a GPU gets plugged in, or a download needs a CPU
+    # fallback) never fights over the same files.
+    return Config.DATA / "ai" / "engine" / ("gpu" if want_gpu else "cpu")
 
 
 def _models_dir():
@@ -130,10 +150,15 @@ def installed_models():
     return sorted(key for key in MODEL_CATALOG if model_path(key).exists())
 
 
-def _asset_name(tag):
+def _asset_name(tag, want_gpu=False):
     """
     The name of the llama.cpp release asset for this computer, or None if
     there is no prebuilt binary for it.
+
+    ``want_gpu`` asks for the CUDA build, which only exists for Windows
+    x64 - llama.cpp does not publish an official prebuilt CUDA binary for
+    Linux, and macOS's regular build already includes Metal, so neither
+    needs (or has) a separate GPU asset.
     """
 
     system = platform.system()
@@ -141,6 +166,9 @@ def _asset_name(tag):
     arch = "arm64" if machine in ("arm64", "aarch64") else "x64"
 
     if system == "Windows":
+        if want_gpu and arch == "x64":
+            return f"llama-{tag}-bin-win-cuda-{CUDA_VERSION}-x64.zip"
+
         return f"llama-{tag}-bin-win-cpu-{arch}.zip"
 
     if system == "Darwin":
@@ -150,6 +178,44 @@ def _asset_name(tag):
         return f"llama-{tag}-bin-ubuntu-x64.zip"
 
     return None
+
+
+def _cudart_asset_name():
+    """
+    The CUDA runtime package needed alongside the Windows CUDA build -
+    llama.cpp's CUDA zip does not bundle these DLLs itself. Unlike the
+    main binary, this package's name does not include the build tag.
+    """
+
+    return f"cudart-llama-bin-win-cuda-{CUDA_VERSION}-x64.zip"
+
+
+def _can_use_gpu_build():
+    """Whether this computer could even run llama.cpp's Windows CUDA build."""
+
+    return platform.system() == "Windows" and platform.machine().lower() not in ("arm64", "aarch64")
+
+
+def _want_gpu(model_key):
+    """
+    Whether to use the CUDA build for this model: only where llama.cpp
+    ships one (see _can_use_gpu_build), and only when an NVIDIA card with
+    enough VRAM for this model is actually plugged in right now (checked
+    fresh every time, since BRAIN's data folder can move between machines
+    or a card can be added later).
+    """
+
+    if not _can_use_gpu_build():
+        return False
+
+    needed = MODEL_CATALOG.get(model_key, {}).get("gpu_memory")
+
+    if not needed:
+        return False
+
+    _, vram = hardware.detect_gpu_nvidia()
+
+    return vram >= needed
 
 
 def _latest_release():
@@ -244,9 +310,9 @@ def _download_file(url, dest, progress=None):
         raise OllamaError(t("Could not download {0}: {1}", url, e)) from e
 
 
-def _find_server_binary():
+def _find_server_binary(want_gpu=False):
     name = "llama-server.exe" if os.name == "nt" else "llama-server"
-    folder = _binary_dir()
+    folder = _binary_dir(want_gpu)
 
     if not folder.exists():
         return None
@@ -256,27 +322,28 @@ def _find_server_binary():
     return matches[0] if matches else None
 
 
-def ensure_binary(progress=None):
+def ensure_binary(progress=None, want_gpu=False):
     """Makes sure the llama.cpp server program is present, downloading it if needed. Returns its path."""
 
-    existing = _find_server_binary()
+    existing = _find_server_binary(want_gpu)
 
     if existing:
         return existing
 
     release = _resolve_build_release(_latest_release())
     tag = release.get("tag_name", "")
-    asset_name = _asset_name(tag)
+    asset_name = _asset_name(tag, want_gpu=want_gpu)
 
     if not asset_name:
         raise OllamaError(t("There is no ready-made llama.cpp program for this computer's system."))
 
-    asset = next((a for a in release.get("assets", []) if a.get("name") == asset_name), None)
+    assets = release.get("assets", [])
+    asset = next((a for a in assets if a.get("name") == asset_name), None)
 
     if not asset:
         raise OllamaError(t("Could not find '{0}' in the latest llama.cpp release.", asset_name))
 
-    folder = _binary_dir()
+    folder = _binary_dir(want_gpu)
     folder.mkdir(parents=True, exist_ok=True)
     zip_path = folder / asset_name
 
@@ -287,7 +354,23 @@ def ensure_binary(progress=None):
 
     zip_path.unlink(missing_ok=True)
 
-    found = _find_server_binary()
+    if want_gpu:
+        # The CUDA build needs its runtime DLLs alongside it; not a hard
+        # failure if this particular release doesn't have the package -
+        # the process just won't start, and the caller falls back to CPU.
+        cudart_name = _cudart_asset_name()
+        cudart_asset = next((a for a in assets if a.get("name") == cudart_name), None)
+
+        if cudart_asset:
+            cudart_zip = folder / cudart_name
+            _download_file(cudart_asset["browser_download_url"], cudart_zip, progress)
+
+            with zipfile.ZipFile(cudart_zip) as bundle:
+                bundle.extractall(folder)
+
+            cudart_zip.unlink(missing_ok=True)
+
+    found = _find_server_binary(want_gpu)
 
     if not found:
         raise OllamaError(t("The llama.cpp program was downloaded but llama-server was not found inside it."))
@@ -344,6 +427,7 @@ class LocalEngine:
         self._process = None
         self._loaded_model = None
         self._models_cache = {}
+        self.using_gpu = False
 
         atexit.register(self._stop_process)
 
@@ -446,6 +530,7 @@ class LocalEngine:
     def _stop_process(self):
         process, self._process = self._process, None
         self._loaded_model = None
+        self.using_gpu = False
 
         if process is None or process.poll() is not None:
             return
@@ -466,7 +551,23 @@ class LocalEngine:
         self._stop_process()
 
         path = ensure_model(model_key)
-        binary = ensure_binary()
+        want_gpu = _want_gpu(model_key)
+
+        try:
+            self._start_process(path, model_key, want_gpu)
+            return
+        except OllamaError:
+            if not want_gpu:
+                raise
+
+        # The GPU path didn't work out (binary missing from this release,
+        # driver/CUDA mismatch, the process didn't come up in time...);
+        # fall back to the plain CPU build so the AI still answers, just
+        # slower, instead of failing outright.
+        self._start_process(path, model_key, want_gpu=False)
+
+    def _start_process(self, path, model_key, want_gpu):
+        binary = ensure_binary(want_gpu=want_gpu)
 
         args = [
             str(binary),
@@ -476,6 +577,11 @@ class LocalEngine:
             "--ctx-size", str(Config.CONTEXT or 8192),
         ]
 
+        if want_gpu:
+            # Offload every layer; llama.cpp clamps this to the model's
+            # real layer count, so an oversized number is harmless.
+            args += ["--n-gpu-layers", "999"]
+
         options = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
 
         if os.name == "nt":
@@ -484,11 +590,13 @@ class LocalEngine:
             options["start_new_session"] = False
 
         try:
-            self._process = subprocess.Popen(args, **options)
+            process = subprocess.Popen(args, **options)
         except OSError as e:
             raise OllamaError(t("Could not start the local AI engine: {0}", e)) from e
 
+        self._process = process
         self._loaded_model = model_key
+        self.using_gpu = want_gpu
 
         limit = time.time() + 60  # loading a model file can take a while
 
@@ -496,11 +604,13 @@ class LocalEngine:
             if self._healthy():
                 return
 
-            if self._process.poll() is not None:
+            if process.poll() is not None:
+                self._stop_process()
                 raise OllamaError(t("The local AI engine closed unexpectedly while loading the model."))
 
             time.sleep(0.5)
 
+        self._stop_process()
         raise OllamaError(t("The local AI engine took too long to load the model."))
 
     # ------------------------------------------------------------------

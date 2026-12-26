@@ -10,6 +10,7 @@ from unittest import mock
 from brain.ai import local_engine
 from brain.ai.local_engine import LocalEngine, MODEL_CATALOG
 from brain.ai.ollama import NoToolsError, OllamaError
+from brain.core import hardware
 from brain.core.config import Config
 
 
@@ -322,6 +323,171 @@ class TestLocalEngine(unittest.TestCase):
         process.terminate.assert_called_once()
         self.assertIsNone(engine._process)
         self.assertIsNone(engine._loaded_model)
+
+    # ------------------------------------------------------------------
+    # GPU (CUDA) acceleration: only on Windows, only with enough VRAM,
+    # always with a safe fallback to the CPU build.
+    # ------------------------------------------------------------------
+
+    def test_can_use_gpu_build_only_on_windows_x64(self):
+        with mock.patch("platform.system", return_value="Windows"), mock.patch("platform.machine", return_value="AMD64"):
+            self.assertTrue(local_engine._can_use_gpu_build())
+
+        with mock.patch("platform.system", return_value="Windows"), mock.patch("platform.machine", return_value="ARM64"):
+            self.assertFalse(local_engine._can_use_gpu_build())
+
+        with mock.patch("platform.system", return_value="Linux"), mock.patch("platform.machine", return_value="x86_64"):
+            self.assertFalse(local_engine._can_use_gpu_build())
+
+        with mock.patch("platform.system", return_value="Darwin"), mock.patch("platform.machine", return_value="arm64"):
+            self.assertFalse(local_engine._can_use_gpu_build())
+
+    def test_asset_name_windows_cuda_build(self):
+        with mock.patch("platform.system", return_value="Windows"), mock.patch("platform.machine", return_value="AMD64"):
+            self.assertEqual(
+                local_engine._asset_name("b1", want_gpu=True),
+                f"llama-b1-bin-win-cuda-{local_engine.CUDA_VERSION}-x64.zip",
+            )
+
+        # ARM64 Windows has no CUDA build; falls back to the CPU asset name.
+        with mock.patch("platform.system", return_value="Windows"), mock.patch("platform.machine", return_value="ARM64"):
+            self.assertEqual(local_engine._asset_name("b1", want_gpu=True), "llama-b1-bin-win-cpu-arm64.zip")
+
+    def test_cudart_asset_name(self):
+        self.assertEqual(local_engine._cudart_asset_name(), f"cudart-llama-bin-win-cuda-{local_engine.CUDA_VERSION}-x64.zip")
+
+    def test_want_gpu_false_off_windows(self):
+        with mock.patch("platform.system", return_value="Linux"), mock.patch("platform.machine", return_value="x86_64"), mock.patch.object(
+            hardware, "detect_gpu_nvidia", return_value=("RTX 4090", 24.0)
+        ):
+            self.assertFalse(local_engine._want_gpu("qwen2.5-7b"))
+
+    def test_want_gpu_false_without_enough_vram(self):
+        with mock.patch("platform.system", return_value="Windows"), mock.patch("platform.machine", return_value="AMD64"), mock.patch.object(
+            hardware, "detect_gpu_nvidia", return_value=("GTX 1050", 2.0)
+        ):
+            self.assertFalse(local_engine._want_gpu("qwen2.5-7b"))  # needs 8 GB
+
+    def test_want_gpu_true_with_enough_vram_on_windows(self):
+        with mock.patch("platform.system", return_value="Windows"), mock.patch("platform.machine", return_value="AMD64"), mock.patch.object(
+            hardware, "detect_gpu_nvidia", return_value=("RTX 4090", 24.0)
+        ):
+            self.assertTrue(local_engine._want_gpu("qwen2.5-7b"))
+
+    def test_want_gpu_false_without_a_gpu(self):
+        with mock.patch("platform.system", return_value="Windows"), mock.patch("platform.machine", return_value="AMD64"), mock.patch.object(
+            hardware, "detect_gpu_nvidia", return_value=("", 0.0)
+        ):
+            self.assertFalse(local_engine._want_gpu("qwen2.5-7b"))
+
+    def test_ensure_binary_gpu_also_downloads_cudart(self):
+        with mock.patch("platform.system", return_value="Windows"), mock.patch("platform.machine", return_value="AMD64"):
+            asset_name = local_engine._asset_name("b9999", want_gpu=True)
+
+        cudart_name = local_engine._cudart_asset_name()
+
+        class FakeGpuDownloads(FakeDownloads):
+            def __init__(self):
+                super().__init__(asset_name, _fake_zip_bytes())
+
+        server = FakeGpuDownloads()
+        # Serve both assets, and a release listing both of them.
+        import json as _json
+
+        def do_GET(self_handler):
+            if self_handler.path == "/release":
+                body = _json.dumps(
+                    {
+                        "tag_name": "b9999",
+                        "assets": [
+                            {"name": asset_name, "browser_download_url": f"{server.url}/asset.zip"},
+                            {"name": cudart_name, "browser_download_url": f"{server.url}/cudart.zip"},
+                        ],
+                    }
+                ).encode("utf-8")
+            elif self_handler.path == "/asset.zip":
+                body = server.zip_bytes
+            elif self_handler.path == "/cudart.zip":
+                import io as _io
+                import zipfile as _zipfile
+
+                buffer = _io.BytesIO()
+                with _zipfile.ZipFile(buffer, "w") as bundle:
+                    bundle.writestr("cudart64_12.dll", "fake dll")
+                body = buffer.getvalue()
+            else:
+                self_handler.send_response(404)
+                self_handler.end_headers()
+                return
+
+            self_handler.send_response(200)
+            self_handler.send_header("Content-Length", str(len(body)))
+            self_handler.end_headers()
+            self_handler.wfile.write(body)
+
+        server._server.RequestHandlerClass.do_GET = do_GET
+        server.start()
+
+        try:
+            with mock.patch.object(local_engine, "GITHUB_RELEASE_API", f"{server.url}/release"), mock.patch(
+                "platform.system", return_value="Windows"
+            ), mock.patch("platform.machine", return_value="AMD64"):
+                path = local_engine.ensure_binary(want_gpu=True)
+
+            self.assertTrue(path.exists())
+            self.assertTrue((path.parent / "cudart64_12.dll").exists())
+        finally:
+            server.stop()
+
+    def test_ensure_process_falls_back_to_cpu_when_gpu_fails(self):
+        local_engine._models_dir().mkdir(parents=True)
+        local_engine.model_path("qwen2.5-7b").write_bytes(b"x")
+
+        engine = LocalEngine()
+        calls = []
+
+        def fake_start(path, model_key, want_gpu):
+            calls.append(want_gpu)
+
+            if want_gpu:
+                raise OllamaError("GPU build unavailable")
+
+        with mock.patch.object(local_engine, "_want_gpu", return_value=True), mock.patch.object(
+            engine, "_start_process", side_effect=fake_start
+        ):
+            engine._ensure_process("qwen2.5-7b")
+
+        self.assertEqual(calls, [True, False])
+
+    def test_start_process_passes_n_gpu_layers_when_using_gpu(self):
+        engine = LocalEngine()
+
+        fake_process = mock.Mock()
+        fake_process.poll.return_value = None
+
+        with mock.patch.object(local_engine, "ensure_binary", return_value=Path("/fake/llama-server")), mock.patch.object(
+            local_engine.subprocess, "Popen", return_value=fake_process
+        ) as popen, mock.patch.object(engine, "_healthy", return_value=True):
+            engine._start_process(Path("/fake/model.gguf"), "qwen2.5-7b", want_gpu=True)
+
+        args = popen.call_args[0][0]
+        self.assertIn("--n-gpu-layers", args)
+        self.assertTrue(engine.using_gpu)
+
+    def test_start_process_without_gpu_layers_on_cpu(self):
+        engine = LocalEngine()
+
+        fake_process = mock.Mock()
+        fake_process.poll.return_value = None
+
+        with mock.patch.object(local_engine, "ensure_binary", return_value=Path("/fake/llama-server")), mock.patch.object(
+            local_engine.subprocess, "Popen", return_value=fake_process
+        ) as popen, mock.patch.object(engine, "_healthy", return_value=True):
+            engine._start_process(Path("/fake/model.gguf"), "qwen2.5-7b", want_gpu=False)
+
+        args = popen.call_args[0][0]
+        self.assertNotIn("--n-gpu-layers", args)
+        self.assertFalse(engine.using_gpu)
 
 
 if __name__ == "__main__":

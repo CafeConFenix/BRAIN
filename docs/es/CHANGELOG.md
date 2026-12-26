@@ -6,6 +6,17 @@ Todos los cambios relevantes de BRAIN se documentan en este archivo.
 
 ## Sin publicar
 
+## [2.7.0] - 2026-12-26
+
+### Añadido
+
+* **La IA incorporada ahora usa tu tarjeta gráfica NVIDIA automáticamente, cuando ayuda.** En Windows, si detecta una tarjeta NVIDIA utilizable (con VRAM suficiente para el modelo elegido), BRAIN descarga la compilación CUDA de llama.cpp y traslada todo el modelo a la tarjeta en lugar de usar la CPU. llama.cpp no publica un binario CUDA oficial para Linux, y la compilación normal de macOS ya incluye Metal para Apple Silicon, así que ninguno de los dos necesitaba una descarga aparte. En cualquier otro caso — sin tarjeta NVIDIA, VRAM insuficiente, o si la compilación con GPU falla al arrancar por cualquier motivo — BRAIN recurre automáticamente a la compilación de CPU que ya usaba, así que sigue funcionando de todos modos, solo que más rápido cuando puede.
+* Cada modelo incorporado ahora también registra cuánta VRAM necesita (además de cuánta RAM necesita), así que la misma lógica de recomendación que ya tenía en cuenta el hardware para la RAM ahora también razona sobre el ajuste con la GPU para la IA incorporada, no solo para Ollama.
+
+### Limitaciones conocidas
+
+* Esto no se ha podido probar con una tarjeta NVIDIA real durante el desarrollo (este entorno no tiene ninguna); está escrito según el formato de publicación documentado de llama.cpp y la batería completa de pruebas pasa con todo simulado, pero de verdad hace falta probarlo en un PC Windows con una tarjeta NVIDIA real. Si la compilación con GPU no funciona, BRAIN debería recurrir a la de CPU sin interrupciones — avisa de cualquier forma si ves algo raro.
+
 ## [2.6.1] - 2026-12-25
 
 ### Arreglado

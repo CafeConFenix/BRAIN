@@ -156,6 +156,6 @@ class Config:
     # Model downloaded by the installer / the first-run assistant.
     DEFAULT_MODEL = "qwen3:4b"
 
-    VERSION = "2.6.1"
+    VERSION = "2.7.0"
 
     NAME = "BRAIN"

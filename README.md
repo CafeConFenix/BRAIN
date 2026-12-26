@@ -6,7 +6,7 @@
 
 **A private, local-first AI assistant for your home — chat, pantry, shopping, solar energy and smart lights, running on your own PC. Works out of the box with its own bundled AI, or with Ollama if you already have it.**
 
-[![Version](https://img.shields.io/badge/version-2.6.1-5CC8C0?style=for-the-badge)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.7.0-5CC8C0?style=for-the-badge)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-MIT-F6BE55?style=for-the-badge)](LICENSE)
 [![Tests](https://img.shields.io/badge/tests-441%20passed%2C%2010%20skipped-2EA043?style=for-the-badge)](tests)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-0F1722?style=for-the-badge)](#-one-click-install-on-windows)
@@ -57,6 +57,7 @@ BRAIN is a real desktop app: its own window, a tray icon, notifications with you
 - **Works out of the box**: BRAIN ships with its own small, bundled AI engine (built on [llama.cpp](https://github.com/ggml-org/llama.cpp)); no Ollama required.
 - **Already have Ollama?** BRAIN detects it automatically and prefers it — larger, better models if your PC can run them. You can force either one with `BRAIN_AI_ENGINE` (`auto`, `ollama` or `local`).
 - **Hardware-aware model choice**: measures your RAM, NVIDIA VRAM and disk, then recommends one of three tiers for the bundled engine — slow-but-complete (~7B), in-between (~3.8B, Phi-4-mini), or fast-but-weaker (~1.5B) — with a one-line explanation of why; same idea for Ollama's larger catalog.
+- **Automatic GPU acceleration on Windows**: if you have an NVIDIA card with enough VRAM for the chosen model, the bundled engine downloads llama.cpp's CUDA build and offloads the whole model to it; otherwise (no NVIDIA card, not enough VRAM, Linux/macOS, or the GPU build failing for any reason) it falls back to the plain CPU build automatically.
 - Native **tool calling** (105 tools) with a JSON-in-text fallback for models without it; the model chains several tools in one answer. The bundled engine always uses the JSON-in-text path, for reliability across arbitrary model files.
 - Only the tools relevant to the topic are sent on each turn, so a 16k context does not drown in schemas.
 - **Parallel conversations** (e.g. one just for recipes), vision model support with Ollama (read a scale screenshot and store the numbers), local BM25 search over your own manuals and notes.
@@ -117,7 +118,7 @@ Hardware: any PC that can run a 4B model works (8 GB RAM); a 12 GB+ NVIDIA GPU u
 
 No terminal, no `pip`, no config files.
 
-**Release status:** the [v2.6.1 release](https://github.com/CafeConFenix/BRAIN/releases) will appear after its GitHub Actions workflow passes the Windows test suite and builds the installer. If you prefer to install from source, download the repository ZIP, extract it and run `INSTALAR.bat`.
+**Release status:** the [v2.7.0 release](https://github.com/CafeConFenix/BRAIN/releases) will appear after its GitHub Actions workflow passes the Windows test suite and builds the installer. If you prefer to install from source, download the repository ZIP, extract it and run `INSTALAR.bat`.
 
 1. **Download** the repo as ZIP and extract it (don't run from inside the ZIP).
 2. **Double-click `INSTALAR.bat`.** It installs Python and Ollama if missing, measures your PC, downloads the best model that fits and creates the **BRAIN** icon on your desktop and Start menu (with the logo), set to start with Windows.
@@ -229,7 +230,7 @@ BRAIN/
 │   └── escritorio/             # app window, tray icon, autostart, single instance
 ├── instalador/                 # Inno Setup wizard script and its builder
 ├── scripts/instalar.ps1        # Python + Ollama + model setup
-├── tests/                      # 451 tests executed (441 passed, 10 skipped), no Ollama or Home Assistant needed
+├── tests/                      # 464 tests executed (454 passed, 10 skipped), no Ollama or Home Assistant needed
 └── datos/                      # your data (never committed): SQLite, JSON, sounds, backups
 ```
 
@@ -264,7 +265,7 @@ All optional, via environment variables:
 
 - BRAIN and its AI run locally, with no telemetry. If you connect Smart Life, device status and commands are sent to Tuya Cloud; model inference and other BRAIN data remain on your PC.
 - BRAIN never operates locks, garage doors or alarms, whatever the model says.
-- **Tested vs. unverified:** the latest CI run executed 451 tests: 441 passed and 10 were skipped. CI passed on Ubuntu and Windows. This automated coverage is not a substitute for a real Windows installer and desktop smoke test. The Windows-only shell pieces — tray icon, toast notifications, the native `pywebview` window, the installer `.exe` build and Whisper on real audio — were written to documented behaviour (Microsoft's for the Windows-only pieces, `pywebview`'s own for the window itself) but could not be exercised on a real Windows machine in CI. The `pywebview` window in particular is new and needs real-world testing on Windows; if it fails to open for any reason, BRAIN falls back to your default browser automatically. Bug reports from Windows users are very welcome.
+- **Tested vs. unverified:** the latest CI run executed 464 tests: 454 passed and 10 were skipped. CI passed on Ubuntu and Windows. This automated coverage is not a substitute for a real Windows installer and desktop smoke test. The Windows-only shell pieces — tray icon, toast notifications, the native `pywebview` window, the installer `.exe` build and Whisper on real audio — were written to documented behaviour (Microsoft's for the Windows-only pieces, `pywebview`'s own for the window itself) but could not be exercised on a real Windows machine in CI. The `pywebview` window in particular is new and needs real-world testing on Windows; if it fails to open for any reason, BRAIN falls back to your default browser automatically. Bug reports from Windows users are very welcome.
 
 ---
 
