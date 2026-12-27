@@ -233,7 +233,7 @@ class TestDesktop(CaseBrain):
             i18n.reset()
 
     def test_version(self):
-        self.assertEqual(Config.VERSION, "2.7.1")
+        self.assertEqual(Config.VERSION, "2.8.0")
 
 
 class TestPackage(unittest.TestCase):

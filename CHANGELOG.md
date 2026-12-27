@@ -6,6 +6,19 @@ All relevant BRAIN changes are documented in this file.
 
 ## Unreleased
 
+## [2.8.0] - 2026-12-27
+
+### Added
+
+* **Direct, local control of Tuya / Smart Life plugs and bulbs — no Home Assistant needed.** Since v2.7.1, Tuya/Smart Life devices only worked through Home Assistant; some users don't have (or want) a Home Assistant hub at all. BRAIN can now talk to Tuya/Smart Life plugs and bulbs directly over the home network, the way a voice assistant like Alexa does: in Settings, enter your Tuya/Smart Life **app account's** User Code (the consumer account, not a developer project), scan the QR code BRAIN shows with the Tuya Smart or Smart Life app, and confirm on your phone. BRAIN then finds the linked plugs/bulbs on your network and controls them directly, with no further calls to Tuya's servers. Tuya-local devices show up in the same device panel and voice/chat commands as Home Assistant ones, side by side — reconnecting Home Assistant later (or already having it) works exactly as before, nothing is replaced.
+* The one-time account link uses Tuya's unofficial "device sharing" QR-login API — the same one the official Home Assistant "Smart Life" integration uses for its own QR setup — ported from the `tuya-device-sharing-sdk` package's source. Local control (after linking) uses the `tinytuya` package, the de-facto reference implementation of Tuya's local device protocol (versions 3.1-3.5); the QR code image is rendered with `pyqrcode`. These are BRAIN's second and third dependencies outside the Python standard library (after `pywebview`, added in v2.6.0) — all three are optional and disclosed in `requirements.txt`: without them, BRAIN works exactly as before, just without that one feature.
+
+### Known limitations
+
+* The account-linking QR login is Tuya's **unofficial, undocumented** app-facing API (not their documented IoT developer API) — it is what the official Home Assistant integration relies on too, but Tuya could still change it without notice and break this.
+* None of the new code could be exercised against a real Tuya/Smart Life account or a real device from this sandbox (no network path to Tuya's real servers here, and no physical device). It is built and tested against the real, verified source of the libraries above (read directly from their installed packages while building this), with the network and cryptography mocked in every test — but it genuinely needs verification against a real account and real devices. Two specific pieces to watch for in particular: whether the "not confirmed yet" QR-poll response is really indistinguishable from a real failure (BRAIN currently just keeps polling for up to 3 minutes either way), and the exact casing of a couple of JSON fields in the device list (handled defensively, but unverified live).
+* A device's local protocol version isn't returned by the account-linking API, so BRAIN tries versions 3.3, 3.1, 3.4 and 3.5 in turn the first time it talks to a device (matching what the community `tuya-local-key` tool is documented to do in the same situation) and remembers whichever one answered.
+
 ## [2.7.1] - 2026-12-26
 
 ### Fixed

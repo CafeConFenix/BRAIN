@@ -1,4 +1,8 @@
+import sys
+from unittest import mock
+
 from brain.integrations.home_assistant import HomeAssistant, HomeAssistantError, save_config, normalize_url
+from brain.integrations import tuya_local
 from tests.helpers import CaseBrain, FakeHomeAssistant, call, text
 
 
@@ -185,3 +189,131 @@ class TestWithAI(CaseSmartHome):
         self.assertIn("kitchen", response)
         self.assertEqual(self.ha.calls, [("light", "turn_on", {"entity_id": "light.kitchen"})])
         self.assertIn("turn_on", [h["name"] for h in self.brain.ai.tools_used])
+
+
+class FakeTinyTuyaDevice:
+    """Records every status()/set_multiple_values() call; no real network."""
+
+    by_id = {}
+
+    def __init__(self, dev_id, address, local_key, version=None, connection_timeout=None):
+        self.dev_id = dev_id
+
+    def status(self):
+        return {"dps": dict(FakeTinyTuyaDevice.by_id.get(self.dev_id, {}))}
+
+    def set_multiple_values(self, payload):
+        FakeTinyTuyaDevice.by_id.setdefault(self.dev_id, {}).update(payload)
+
+        return {"dps": payload}
+
+
+def _fake_tinytuya():
+    fake = mock.Mock()
+    fake.find_device = mock.Mock(return_value={"ip": "192.168.1.50", "version": 3.3})
+    fake.Device = FakeTinyTuyaDevice
+
+    return fake
+
+
+class CaseTuyaLocal(CaseBrain):
+    """A linked Tuya/Smart Life account with one plug and one bulb, fully
+    local (no Home Assistant configured at all)."""
+
+    def setUp(self):
+        super().setUp()
+
+        FakeTinyTuyaDevice.by_id = {
+            "plug1": {"1": False},
+            "bulb1": {"20": True, "22": 500},
+        }
+        tuya_local.save_account({"access_token": "tok", "username": "luis"})
+        tuya_local.save_devices(
+            [
+                {
+                    "id": "plug1", "name": "Salon plug", "local_key": "key1", "category": "cz",
+                    "ip": "192.168.1.50", "dp_codes": {"1": "switch_1"},
+                },
+                {
+                    "id": "bulb1", "name": "Kitchen bulb", "local_key": "key2", "category": "dj",
+                    "ip": "192.168.1.51", "dp_codes": {"20": "switch_led", "22": "bright_value_v2"},
+                },
+            ]
+        )
+
+        self._tinytuya_patch = mock.patch.dict(sys.modules, {"tinytuya": _fake_tinytuya()})
+        self._tinytuya_patch.start()
+        self.addCleanup(self._tinytuya_patch.stop)
+
+        self.dom = self.brain.modules.get("smart_home")
+        self.dom.forget_catalog()
+
+    def execute(self, tool, **arguments):
+        return self.brain.tools.execute(tool, arguments)
+
+
+class TestTuyaCatalog(CaseTuyaLocal):
+    def test_connected_without_home_assistant(self):
+        self.assertTrue(self.dom.connected())
+
+    def test_tuya_devices_appear_in_the_panel(self):
+        panel = self.dom.panel()
+        names = {d["name"]: d for group in panel["groups"] for d in group["devices"]}
+
+        self.assertIn("Salon plug", names)
+        self.assertIn("Kitchen bulb", names)
+        self.assertEqual(names["Salon plug"]["kind"], "switch")
+        self.assertEqual(names["Salon plug"]["on"], False)
+        self.assertEqual(names["Kitchen bulb"]["kind"], "light")
+        self.assertEqual(names["Kitchen bulb"]["on"], True)
+        self.assertEqual(names["Kitchen bulb"]["brightness_pct"], 50)  # dp 500/1000 -> 128/255 -> 50%
+
+    def test_tuya_and_home_assistant_devices_coexist(self):
+        self.ha = FakeHomeAssistant()
+        self.ha.start()
+        self.addCleanup(self.ha.stop)
+        save_config(self.ha.url, FakeHomeAssistant.TOKEN)
+        self.dom.forget_catalog()
+
+        names = {d["name"] for group in self.dom.panel()["groups"] for d in group["devices"]}
+
+        self.assertIn("Salon plug", names)
+        self.assertIn("Kitchen light", names)  # from the fake Home Assistant
+
+    def test_turn_on_a_tuya_plug_by_name(self):
+        r = self.execute("turn_on", device="salon plug")
+
+        self.assertEqual(r["done_at"], ["Salon plug"])
+        self.assertEqual(FakeTinyTuyaDevice.by_id["plug1"], {"1": True})
+
+    def test_turn_off_a_tuya_bulb(self):
+        self.execute("turn_off", device="kitchen bulb")
+
+        self.assertEqual(FakeTinyTuyaDevice.by_id["bulb1"]["20"], False)
+
+    def test_adjust_tuya_bulb_brightness(self):
+        self.execute("adjust_light", device="kitchen bulb", brightness=50)
+
+        self.assertEqual(FakeTinyTuyaDevice.by_id["bulb1"]["22"], 500)
+        self.assertEqual(FakeTinyTuyaDevice.by_id["bulb1"]["20"], True)
+
+    def test_tuya_bulb_rejects_color(self):
+        r = self.execute("adjust_light", device="kitchen bulb", color="red")
+
+        self.assertIn("error", r) if "error" in r else self.assertIn("failures", r)
+
+    def test_panel_toggle_controls_a_tuya_plug(self):
+        entity = "tuya.plug1"
+        result = self.dom.toggle(entity, True)
+
+        self.assertEqual(result, {"entity": entity, "on": True})
+        self.assertEqual(FakeTinyTuyaDevice.by_id["plug1"], {"1": True})
+
+    def test_unlinking_removes_tuya_devices_from_the_catalog(self):
+        tuya_local.unlink()
+        self.dom.forget_catalog()
+
+        names = {d["name"] for group in self.dom.panel()["groups"] for d in group["devices"]}
+
+        self.assertNotIn("Salon plug", names)
+        self.assertFalse(self.dom.connected())

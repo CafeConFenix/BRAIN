@@ -1,4 +1,14 @@
 # BRAIN does not need to install any external package to work:
-# it only uses Python's standard library (3.9 or higher).
+# it only uses Python's standard library (3.9 or higher), with two
+# disclosed exceptions, both optional (BRAIN works without them, just
+# without the one feature each enables):
+#
+#   pywebview  - the native desktop window (brain/desktop/window.py).
+#   tinytuya   - local control of Tuya/Smart Life plugs and bulbs
+#                (brain/integrations/tuya_local.py), v2.8.0.
+#   pyqrcode   - renders the Tuya/Smart Life account-linking QR code as
+#                inline SVG (zero dependencies of its own), v2.8.0.
 #
 # Development tools are in requirements-dev.txt
+tinytuya
+pyqrcode

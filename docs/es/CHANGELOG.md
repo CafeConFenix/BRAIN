@@ -6,6 +6,19 @@ Todos los cambios relevantes de BRAIN se documentan en este archivo.
 
 ## Sin publicar
 
+## [2.8.0] - 2026-12-27
+
+### Añadido
+
+* **Control local y directo de enchufes y bombillas Tuya / Smart Life — sin necesidad de Home Assistant.** Desde la v2.7.1, los dispositivos Tuya/Smart Life solo funcionaban a través de Home Assistant; algunos usuarios no tienen (ni quieren) un hub Home Assistant. BRAIN ahora puede hablar directamente con enchufes y bombillas Tuya/Smart Life por la red local, igual que haría un asistente de voz como Alexa: en Ajustes, introduce el User Code de tu **cuenta de la app** Tuya/Smart Life (la cuenta normal, no un proyecto de desarrollador), escanea con la app Tuya Smart o Smart Life el código QR que muestra BRAIN, y confirma en el móvil. BRAIN encuentra entonces los enchufes/bombillas vinculados en tu red y los controla directamente, sin más llamadas a los servidores de Tuya. Los dispositivos Tuya-local aparecen en el mismo panel y en los mismos comandos de voz/chat que los de Home Assistant, uno junto al otro — volver a conectar Home Assistant más adelante (o ya tenerlo) funciona exactamente igual que antes, no se sustituye nada.
+* El vínculo de cuenta (una sola vez) usa la API no oficial de "device sharing" de Tuya para el login por QR — la misma que usa la integración oficial "Smart Life" de Home Assistant para su propio asistente de configuración — adaptada a partir del código real del paquete `tuya-device-sharing-sdk`. El control local (tras vincular) usa el paquete `tinytuya`, la implementación de referencia de facto del protocolo local de Tuya (versiones 3.1 a 3.5); el código QR se dibuja con `pyqrcode`. Son la segunda y la tercera dependencia de BRAIN fuera de la biblioteca estándar de Python (tras `pywebview`, añadida en la v2.6.0) — las tres son opcionales y están declaradas en `requirements.txt`: sin ellas, BRAIN funciona exactamente igual que antes, solo que sin esa función concreta.
+
+### Limitaciones conocidas
+
+* El login por QR para vincular la cuenta usa una API de Tuya **no oficial y sin documentar** (no su API de desarrollador documentada) — es la misma de la que depende la integración oficial de Home Assistant, pero Tuya podría cambiarla sin avisar y romper esto.
+* Nada de este código nuevo se ha podido probar contra una cuenta o un dispositivo Tuya/Smart Life real desde este entorno (no hay salida de red hacia los servidores reales de Tuya, ni un dispositivo físico). Está construido y probado a partir del código fuente real y verificado de las librerías anteriores (leído directamente de los paquetes instalados mientras se hacía este trabajo), con la red y la criptografía simuladas en cada prueba — pero necesita de verdad verificación con una cuenta y dispositivos reales. Dos puntos concretos a vigilar: si la respuesta "todavía no confirmado" del sondeo del QR es realmente indistinguible de un fallo real (ahora mismo BRAIN simplemente sigue sondeando hasta 3 minutos en ambos casos), y las mayúsculas/minúsculas exactas de un par de campos JSON en el listado de dispositivos (gestionado de forma defensiva, pero sin verificar en vivo).
+* La API de vinculación de cuenta no devuelve la versión del protocolo local de un dispositivo, así que BRAIN prueba las versiones 3.3, 3.1, 3.4 y 3.5 en ese orden la primera vez que habla con un dispositivo (igual que se documenta que hace la herramienta comunitaria `tuya-local-key` en la misma situación) y recuerda cuál respondió.
+
 ## [2.7.1] - 2026-12-26
 
 ### Arreglado

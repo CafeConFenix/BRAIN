@@ -3,6 +3,7 @@ import json
 import threading
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+from unittest import mock
 
 from brain.core.config import Config
 from brain.integrations.home_assistant import save_config
@@ -203,6 +204,98 @@ class TestAssistant(CaseWeb):
         save_config("", "")
         self.assertEqual(self.ask("GET", "/api/config/energy")[0], 502)
         self.assertFalse(self.ask("GET", "/api/config/devices")[1]["connected"])
+
+
+class TestTuyaConfig(CaseWeb):
+    """
+    /api/config/tuya/* routes. The QR login/device-sharing calls
+    themselves are tested in detail (crypto included) in
+    tests/test_tuya_local.py; here only the web wiring is checked, with
+    brain.integrations.tuya_local mocked out.
+    """
+
+    def setUp(self):
+        super().setUp()
+        import brain.web.config as c
+
+        c._pending_qr.clear()
+        self.addCleanup(c._pending_qr.clear)
+
+    def test_state_reports_not_linked_by_default(self):
+        code, state = self.ask("GET", "/api/config/state")
+        self.assertEqual(code, 200)
+        self.assertIn("tuya", state)
+        self.assertFalse(state["tuya"]["configured"])
+
+    def test_tuya_unavailable_without_the_package(self):
+        import brain.web.config as c
+
+        with mock.patch.object(c.tuya_local, "available", return_value=False):
+            code, r = self.ask("POST", "/api/config/tuya/qr", {"user_code": "abc"})
+
+        self.assertEqual(code, 400)
+        self.assertIn("installed", r["error"])
+
+    def test_qr_then_poll_pending_then_poll_success(self):
+        import brain.web.config as c
+
+        with mock.patch.object(
+            c.tuya_local, "available", return_value=True
+        ), mock.patch.object(
+            c.tuya_local, "request_qr", return_value={"token": "TOK", "qr_svg": "<svg/>", "user_code": "abc"}
+        ):
+            code, r = self.ask("POST", "/api/config/tuya/qr", {"user_code": "abc"})
+
+        self.assertEqual(code, 200)
+        self.assertEqual(r["qr_svg"], "<svg/>")
+
+        with mock.patch.object(c.tuya_local, "poll_qr", return_value={"done": False}):
+            code, r = self.ask("POST", "/api/config/tuya/poll", {})
+
+        self.assertEqual(code, 200)
+        self.assertFalse(r["done"])
+
+        with mock.patch.object(
+            c.tuya_local, "poll_qr", return_value={"done": True, "info": {"username": "luis"}}
+        ), mock.patch.object(
+            c.tuya_local, "link_account", return_value=({"username": "luis"}, [{"id": "d1"}, {"id": "d2"}])
+        ) as link:
+            code, r = self.ask("POST", "/api/config/tuya/poll", {})
+
+        self.assertEqual(code, 200)
+        self.assertTrue(r["done"])
+        self.assertEqual(r["devices"], 2)
+        link.assert_called_once_with("abc", "TOK", {"username": "luis"})
+
+    def test_poll_without_a_pending_qr_fails(self):
+        self.assertEqual(self.ask("POST", "/api/config/tuya/poll", {})[0], 400)
+
+    def test_poll_expired(self):
+        import brain.web.config as c
+
+        with mock.patch.object(
+            c.tuya_local, "available", return_value=True
+        ), mock.patch.object(
+            c.tuya_local, "request_qr", return_value={"token": "TOK", "qr_svg": "<svg/>", "user_code": "abc"}
+        ):
+            self.ask("POST", "/api/config/tuya/qr", {"user_code": "abc"})
+
+        c._pending_qr["started"] = 0  # force it to look old
+
+        code, r = self.ask("POST", "/api/config/tuya/poll", {})
+
+        self.assertEqual(code, 200)
+        self.assertTrue(r["expired"])
+
+    def test_unlink(self):
+        import brain.web.config as c
+
+        with mock.patch.object(c.tuya_local, "unlink") as unlink:
+            code, r = self.ask("POST", "/api/config/tuya/unlink", {})
+
+        self.assertEqual(code, 200)
+        self.assertTrue(r["ok"])
+        unlink.assert_called_once()
 
 
 class TestNoticesSeen(CaseWeb):

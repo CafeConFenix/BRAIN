@@ -691,6 +691,21 @@
       <button type="button" class="secundario" id="btnAsistente" style="display:none" data-i18n="Asistente: Home Assistant y energía">Asistente: Home Assistant y energía</button>
     </div>
 
+    <h3>Enchufes y bombillas Tuya / Smart Life</h3>
+    <p>Conecta tu propia cuenta de la app Tuya Smart o Smart Life (la del móvil, no un proyecto de desarrollador). BRAIN hablará directamente con tus enchufes y bombillas por tu red local, sin pasar por Home Assistant.</p>
+    <p id="tuyaEstado" class="pista" role="status" aria-live="polite"></p>
+    <div id="tuyaEnlazado" style="display:none">
+      <button type="button" class="secundario" id="tuyaDesvincular">Desvincular cuenta</button>
+    </div>
+    <div id="tuyaFormulario">
+      <label class="campo">User Code de tu cuenta Tuya/Smart Life<input type="text" id="tuyaUserCode" autocomplete="off" spellcheck="false" placeholder="Ajustes de la app → Cuenta → User Code"></label>
+      <button type="button" class="secundario" id="tuyaGenerarQR">Generar código QR</button>
+      <div id="tuyaQR" style="display:none">
+        <p>Escanea este código con la app Tuya Smart o Smart Life (Más → Escanear) y confirma en el móvil.</p>
+        <div id="tuyaQRImagen"></div>
+      </div>
+    </div>
+
     <h3 data-i18n="Sonidos de los avisos">Sonidos de los avisos</h3>
     <p data-i18n="Sube un sonido (.wav, .mp3 u .ogg, máximo 3 MB) y elige cuál suena para cada tipo de aviso.">Sube un sonido (.wav, .mp3 u .ogg, máximo 3 MB) y elige cuál suena para cada tipo de aviso.</p>
     <div id="listaSonidos" class="ajuste-lista"></div>
@@ -1167,7 +1182,7 @@ async function refrescarDispositivos() {
     const r = await api("/api/devices");
     vaciar(caja); vaciar(escenas);
     if (!r.connected) {
-      const p = el("p", "vacio", T("Conecta Home Assistant en Ajustes para ver y controlar tus dispositivos."));
+      const p = el("p", "vacio", T("Conecta Home Assistant o tu cuenta de Tuya/Smart Life en Ajustes para ver y controlar tus dispositivos."));
       const b = el("button", "suave", T("Conectar ahora")); b.type = "button";
       b.addEventListener("click", () => abrirAsistente(1));
       p.appendChild(b);
@@ -2497,7 +2512,67 @@ async function cargarAjustes() {
     $("swArranque").setAttribute("aria-checked", String(!!datos.autostart));
   } catch (e) { /* sin modo escritorio */ }
   $("btnAsistente").style.display = "";
+  await pintarEstadoTuya();
 }
+
+let tuyaSondeo = null;
+
+async function pintarEstadoTuya() {
+  try {
+    const config = await api("/api/config/state");
+    const tuya = config.tuya || {};
+    pararSondeoTuya();
+    if (!tuya.available) {
+      $("tuyaEstado").textContent = "Esta instalación de BRAIN no tiene instalado el paquete tinytuya (función Tuya no disponible).";
+      $("tuyaFormulario").style.display = "none";
+      $("tuyaEnlazado").style.display = "none";
+    } else if (tuya.configured) {
+      $("tuyaEstado").textContent = "Cuenta conectada" + (tuya.username ? " (" + tuya.username + ")" : "") + ". " + tuya.devices + " dispositivo(s) encontrados.";
+      $("tuyaFormulario").style.display = "none";
+      $("tuyaEnlazado").style.display = "";
+    } else {
+      $("tuyaEstado").textContent = "Pendiente de conectar.";
+      $("tuyaFormulario").style.display = "";
+      $("tuyaEnlazado").style.display = "none";
+      $("tuyaQR").style.display = "none";
+    }
+  } catch (e) { $("tuyaEstado").textContent = e.message; }
+}
+
+function pararSondeoTuya() { if (tuyaSondeo) { clearInterval(tuyaSondeo); tuyaSondeo = null; } }
+
+$("tuyaGenerarQR").onclick = async () => {
+  const b = $("tuyaGenerarQR"); b.disabled = true;
+  try {
+    const r = await enviarJSON("/api/config/tuya/qr", { user_code: $("tuyaUserCode").value });
+    $("tuyaQRImagen").innerHTML = r.qr_svg;
+    $("tuyaQR").style.display = "";
+    $("tuyaEstado").textContent = "Escanea el código con la app y confirma en el móvil…";
+    pararSondeoTuya();
+    tuyaSondeo = setInterval(async () => {
+      try {
+        const p = await enviarJSON("/api/config/tuya/poll", {});
+        if (p.expired) {
+          pararSondeoTuya();
+          $("tuyaEstado").textContent = "El código ha caducado. Genera uno nuevo.";
+        } else if (p.done) {
+          pararSondeoTuya();
+          aviso("Cuenta de Tuya/Smart Life conectada");
+          await pintarEstadoTuya();
+          refrescarDispositivos();
+        }
+      } catch (e) { pararSondeoTuya(); $("tuyaEstado").textContent = e.message; }
+    }, 3000);
+  } catch (e) { aviso(e.message, true); }
+  b.disabled = false;
+};
+
+confirmar($("tuyaDesvincular"), async () => {
+  await enviarJSON("/api/config/tuya/unlink", {});
+  await pintarEstadoTuya();
+  refrescarDispositivos();
+  aviso("Cuenta de Tuya/Smart Life desvinculada");
+}, "Desvincular");
 
 $("selIdioma").addEventListener("change", () => aplicarIdioma($("selIdioma").value, true));
 $("selMoneda").value = MONEDA;

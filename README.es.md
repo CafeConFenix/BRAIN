@@ -9,6 +9,7 @@
 - IA local con selección de modelos y uso de herramientas: BRAIN incluye su propio motor (basado en [llama.cpp](https://github.com/ggml-org/llama.cpp)), sin instalar nada aparte. Analiza tu PC (RAM, disco) y recomienda uno de tres niveles: lenta pero completa (~7B), intermedia (~3.8B, Phi-4-mini) o rápida pero peor (~1.5B), con una explicación de por qué. Si ya tienes [Ollama](https://ollama.com), BRAIN lo detecta y lo usa en su lugar (modelos más grandes y mejores si tu PC lo permite). Se puede forzar uno u otro con la variable `BRAIN_AI_ENGINE` (`auto`, `ollama` o `local`).
 - Despensa, recetas, lista de la compra y gastos domésticos.
 - Integración opcional con [Home Assistant](https://www.home-assistant.io) para luces, interruptores, persianas, climatización y escenas. BRAIN habla solo con Home Assistant, no con cada marca por separado — es el propio descubrimiento automático de Home Assistant el que encuentra los dispositivos de tu red (Philips Hue, Tuya/Smart Life, Shelly, Chromecast, Sonos, Zigbee/Z-Wave y muchos más), igual que haría un asistente como Alexa; lo que expongas ahí aparece en BRAIN sin configuración aparte.
+- ¿Sin Home Assistant? Para enchufes y bombillas **Tuya/Smart Life** en concreto, BRAIN también puede vincular directamente tu cuenta de la app Tuya/Smart Life (en Ajustes, escaneando un código QR con el móvil — sin proyecto de desarrollador, sin Access ID/Secret) y controlarlos después directamente por la red local, sin pasar por ningún servidor en la nube. Aparecen en el mismo panel y en los mismos comandos que los de Home Assistant, uno junto al otro.
 - Seguimiento de energía solar cuando hay sensores compatibles.
 - Agenda, recordatorios, hábitos, tareas y memoria.
 - Interfaz web adaptable y datos almacenados localmente.
@@ -24,7 +25,7 @@ BRAIN no controla cerraduras, puertas de garaje ni alarmas.
 
 También puedes ejecutar CREAR_SETUP.bat para construir un instalador gráfico. Esa compilación debe hacerse en Windows con Inno Setup instalado.
 
-**Versión actual:** el [release v2.7.1](https://github.com/CafeConFenix/BRAIN/releases) aparecerá cuando su flujo de GitHub Actions pase las pruebas de Windows y compile el instalador. Si prefieres instalar desde el código fuente, descarga el ZIP del repositorio, descomprímelo y ejecuta `INSTALAR.bat`.
+**Versión actual:** el [release v2.8.0](https://github.com/CafeConFenix/BRAIN/releases) aparecerá cuando su flujo de GitHub Actions pase las pruebas de Windows y compile el instalador. Si prefieres instalar desde el código fuente, descarga el ZIP del repositorio, descomprímelo y ejecuta `INSTALAR.bat`.
 
 ## Linux y macOS
 
@@ -66,7 +67,7 @@ El núcleo no requiere paquetes adicionales de pip.
 
 BRAIN incluye 105 herramientas para despensa, compras, recetas, domótica, energía, avisos, automatizaciones, salud, electrodomésticos, calendario, memoria, documentos y sistema.
 
-La última ejecución de CI consultada ejecutó 464 tests: 454 pasaron y 10 se omitieron. Los trabajos de Ubuntu y Windows finalizaron correctamente con Python 3.10 y 3.12. Esto no sustituye una prueba manual del instalador en un equipo Windows real.
+La última ejecución de CI consultada ejecutó 495 tests: 483 pasaron y 12 se omitieron. Los trabajos de Ubuntu y Windows finalizaron correctamente con Python 3.10 y 3.12. Esto no sustituye una prueba manual del instalador en un equipo Windows real, ni el nuevo vínculo directo con Tuya/Smart Life (v2.8.0) una prueba contra una cuenta o un dispositivo real — ver las "Limitaciones conocidas" de esa entrada del registro de cambios.
 
 Para ejecutar las pruebas:
 

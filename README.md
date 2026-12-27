@@ -6,12 +6,12 @@
 
 **A private, local-first AI assistant for your home — chat, pantry, shopping, solar energy and smart lights, running on your own PC. Works out of the box with its own bundled AI, or with Ollama if you already have it.**
 
-[![Version](https://img.shields.io/badge/version-2.7.1-5CC8C0?style=for-the-badge)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.8.0-5CC8C0?style=for-the-badge)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-MIT-F6BE55?style=for-the-badge)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-441%20passed%2C%2010%20skipped-2EA043?style=for-the-badge)](tests)
+[![Tests](https://img.shields.io/badge/tests-483%20passed%2C%2012%20skipped-2EA043?style=for-the-badge)](tests)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-0F1722?style=for-the-badge)](#-one-click-install-on-windows)
 [![Python](https://img.shields.io/badge/python-3.9%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
-[![Core dependencies](https://img.shields.io/badge/pip%20dependencies-0-success?style=for-the-badge)](#-requirements--modules)
+[![Core dependencies](https://img.shields.io/badge/pip%20dependencies-0%20core%20%2F%203%20optional-success?style=for-the-badge)](#-requirements--modules)
 [![Ollama](https://img.shields.io/badge/LLM-Ollama-000000?style=for-the-badge)](https://ollama.com)
 
 [Install](#-one-click-install-on-windows) · [Features](#-key-features) · [Requirements](#-requirements--modules) · [Docs](#-documentation) · [Español](README.es.md)
@@ -62,11 +62,12 @@ BRAIN is a real desktop app: its own window, a tray icon, notifications with you
 - Only the tools relevant to the topic are sent on each turn, so a 16k context does not drown in schemas.
 - **Parallel conversations** (e.g. one just for recipes), vision model support with Ollama (read a scale screenshot and store the numbers), local BM25 search over your own manuals and notes.
 
-### 🏠 Smart home via Home Assistant
+### 🏠 Smart home via Home Assistant — or directly for Tuya/Smart Life
 - Lights, switches, fans, blinds, climate and scenes, with on/off switches in the panel.
 - **Safety by design**: locks, garage doors, alarms and doors are never controllable.
 - Natural-language automations: *"when the panels pass 3 kW, notify me"*, *"every night at 23:30 turn off the lights"*.
 - BRAIN only talks to Home Assistant, not to each brand directly — Home Assistant's own auto-discovery is what finds devices on your network (Philips Hue, Tuya/Smart Life, Shelly, Chromecast, Sonos, Zigbee/Z-Wave and many more), the same way a voice assistant like Alexa would; whatever you expose there shows up in BRAIN with no separate setup.
+- **No Home Assistant? For Tuya/Smart Life plugs and bulbs specifically**, BRAIN can link your Tuya/Smart Life **app account** directly (Settings → scan a QR code with your phone, no developer project, no Access ID/Secret) and then controls them straight over the local network, with no cloud in the loop afterwards. Tuya-local devices show up in the same panel and commands as Home Assistant ones, side by side.
 
 ### ☀️ Real-time solar energy
 - Auto-detects your inverter and meter sensors: production, house consumption, grid import/export, battery.
@@ -99,6 +100,7 @@ BRAIN is a real desktop app: its own window, a tray icon, notifications with you
 | **Natural-language chat, recipes, tool calling, automations by voice/text** | 🔌 [Ollama](https://ollama.com) + one model | ❌ |
 | Reading a scale screenshot | 🔌 Ollama + a vision-capable model | ❌ |
 | **Smart home, solar energy and sensor alerts via Home Assistant** | 🔌 [Home Assistant](https://www.home-assistant.io) (URL + long-lived token) | ❌ |
+| **Tuya/Smart Life plugs and bulbs, directly, without Home Assistant** | 🔌 `tinytuya` + `pyqrcode` (installed from `requirements.txt`) + your Tuya/Smart Life app account | ❌ |
 | **Microphone (speech to text)** | 🔌 [`faster-whisper`](https://github.com/SYSTRAN/faster-whisper) (+ `numpy`), installed on demand from the UI; local, model downloaded once | ❌ |
 | Own native app window | 🔌 `pywebview` (installed automatically by `INSTALAR.bat`); falls back to your default browser if missing | ❌ |
 
@@ -220,13 +222,13 @@ BRAIN/
 │   ├── ai/                     # Ollama client, tool-calling loop, vision, tool filtering
 │   ├── modules/                # pantry, shopping, energy, domotics, alerts, backups, documents...
 │   ├── tools/builtin/          # the 105 tools exposed to the model
-│   ├── integrations/           # Home Assistant REST client
+│   ├── integrations/           # Home Assistant REST client, Tuya/Smart Life local client
 │   ├── voice/                  # conversations + local Whisper (windowed-sinc resampling)
 │   ├── web/                    # local http.server UI and PWA
 │   └── escritorio/             # app window, tray icon, autostart, single instance
 ├── instalador/                 # Inno Setup wizard script and its builder
 ├── scripts/instalar.ps1        # Python + Ollama + model setup
-├── tests/                      # 464 tests executed (454 passed, 10 skipped), no Ollama or Home Assistant needed
+├── tests/                      # 495 tests executed (483 passed, 12 skipped), no Ollama or Home Assistant needed
 └── datos/                      # your data (never committed): SQLite, JSON, sounds, backups
 ```
 
@@ -261,7 +263,7 @@ All optional, via environment variables:
 
 - BRAIN and its AI run locally, with no telemetry. If you connect Home Assistant, device status and commands go through it; model inference and other BRAIN data remain on your PC.
 - BRAIN never operates locks, garage doors or alarms, whatever the model says.
-- **Tested vs. unverified:** the latest CI run executed 464 tests: 454 passed and 10 were skipped. CI passed on Ubuntu and Windows. This automated coverage is not a substitute for a real Windows installer and desktop smoke test. The Windows-only shell pieces — tray icon, toast notifications, the native `pywebview` window, the installer `.exe` build and Whisper on real audio — were written to documented behaviour (Microsoft's for the Windows-only pieces, `pywebview`'s own for the window itself) but could not be exercised on a real Windows machine in CI. The `pywebview` window in particular is new and needs real-world testing on Windows; if it fails to open for any reason, BRAIN falls back to your default browser automatically. Bug reports from Windows users are very welcome.
+- **Tested vs. unverified:** the latest CI run executed 495 tests: 483 passed and 12 were skipped. CI passed on Ubuntu and Windows. This automated coverage is not a substitute for a real Windows installer and desktop smoke test. The Windows-only shell pieces — tray icon, toast notifications, the native `pywebview` window, the installer `.exe` build and Whisper on real audio — were written to documented behaviour (Microsoft's for the Windows-only pieces, `pywebview`'s own for the window itself) but could not be exercised on a real Windows machine in CI. The `pywebview` window in particular needs real-world testing on Windows; if it fails to open for any reason, BRAIN falls back to your default browser automatically. The new direct Tuya/Smart Life link (v2.8.0) likewise could not be exercised against a real Tuya account or device — see the v2.8.0 changelog entry's "Known limitations". Bug reports from Windows users are very welcome.
 
 ---
 

@@ -8,6 +8,7 @@ is never sent back to the web page.
 """
 
 import json
+import time
 from pathlib import Path
 
 from brain.core.config import Config
@@ -20,6 +21,8 @@ from brain.integrations.home_assistant import (
     read_config,
     normalize_url,
 )
+from brain.integrations import tuya_local
+from brain.integrations.tuya_local import TuyaLocalError
 from brain.modules.energy import (
     ROLE_NAMES,
     ROLES,
@@ -40,6 +43,9 @@ LOCAL_ONLY = (
     "/api/config/energy",
     "/api/config/energy/save",
     "/api/config/skip",
+    "/api/config/tuya/qr",
+    "/api/config/tuya/poll",
+    "/api/config/tuya/unlink",
 )
 
 GET_ROUTES = ("/api/config/state", "/api/config/energy", "/api/config/devices")
@@ -49,6 +55,9 @@ POST_ROUTES = (
     "/api/config/energy/save",
     "/api/config/skip",
     "/api/config/devices/save",
+    "/api/config/tuya/qr",
+    "/api/config/tuya/poll",
+    "/api/config/tuya/unlink",
 )
 
 DOMAIN_NAMES = (
@@ -85,18 +94,73 @@ def config_state() -> dict:
     url, token = read_config()
     connected = bool(url and token)
     energy = read_energy_sensors()
+    tuya_connected = tuya_local.linked()
 
     return {
         "ha": {"configured": connected, "url": url, "token_saved": bool(token)},
+        "tuya": {
+            "available": tuya_local.available(),
+            "configured": tuya_connected,
+            "username": tuya_local.read_account().get("username", "") if tuya_connected else "",
+            "devices": len(tuya_local.read_devices()) if tuya_connected else 0,
+        },
         "energy": {"configured": any(energy.get(role) for role in ROLES), "sensors": saved_sensors()},
         "assistant_seen": assistant_seen(),
         # The wizard only appears the first time, while nothing is configured yet.
-        "first_time": not connected and not assistant_seen(),
+        "first_time": not connected and not tuya_connected and not assistant_seen(),
     }
 
 
 def find_ha() -> dict:
     return {"found": find_home_assistant()}
+
+
+# In-memory only: the pending QR token is not worth persisting across a
+# restart (the user would have to restart the link anyway), and it is
+# only ever needed between "generate QR" and "poll" on the same machine.
+_pending_qr = {}
+
+
+def tuya_qr(data) -> dict:
+    """Ask Tuya for a QR login token for the given account User Code."""
+
+    if not tuya_local.available():
+        raise ValueError(t("This BRAIN installation does not have the Tuya/Smart Life feature installed."))
+
+    result = tuya_local.request_qr(data.get("user_code"))
+    _pending_qr["token"] = result["token"]
+    _pending_qr["user_code"] = result["user_code"]
+    _pending_qr["started"] = time.time()
+
+    return {"qr_svg": result["qr_svg"]}
+
+
+def tuya_poll() -> dict:
+    """Check whether the user has scanned and confirmed the pending QR code."""
+
+    if not _pending_qr:
+        raise ValueError(t("Generate a QR code first."))
+
+    if time.time() - _pending_qr.get("started", 0) > tuya_local.QR_TIMEOUT_SECONDS:
+        _pending_qr.clear()
+        return {"expired": True}
+
+    result = tuya_local.poll_qr(_pending_qr["token"], _pending_qr["user_code"])
+
+    if not result["done"]:
+        return {"done": False}
+
+    account, devices = tuya_local.link_account(_pending_qr["user_code"], _pending_qr["token"], result["info"])
+    _pending_qr.clear()
+
+    return {"done": True, "username": account.get("username", ""), "devices": len(devices)}
+
+
+def tuya_unlink() -> dict:
+    tuya_local.unlink()
+    _pending_qr.clear()
+
+    return {"ok": True}
 
 
 def save_ha(url, token) -> dict:
@@ -274,7 +338,16 @@ def handle(brain, method, path, data, local):
         if path == "/api/config/devices/save":
             return 200, save_devices(brain, data)
 
-    except HomeAssistantError as error:
+        if path == "/api/config/tuya/qr":
+            return 200, tuya_qr(data)
+
+        if path == "/api/config/tuya/poll":
+            return 200, tuya_poll()
+
+        if path == "/api/config/tuya/unlink":
+            return 200, tuya_unlink()
+
+    except (HomeAssistantError, TuyaLocalError) as error:
         return 502, {"error": str(error)}
 
     except ValueError as error:
