@@ -143,3 +143,90 @@ class TestModelSavedYdescarga(CaseBrain):
             self.assertEqual(upgrade_model(self.brain, auto=True), 0)
 
         self.assertEqual(attempts[:2], ["gemma4:12b", "gemma4:e4b"])
+
+
+class FakeLocalEngine:
+    """
+    Same shape as brain.ai.local_engine.LocalEngine, just in-memory: used to
+    check that brain.cli works correctly when the active engine is BRAIN's
+    own bundled one (no Ollama at all), not only when it is Ollama.
+    """
+
+    url = "http://127.0.0.1:8734"
+
+    def __init__(self, ready=True, catalog=()):
+        self.ready = ready
+        self.catalog = list(catalog)
+        self.downloaded = []
+        self.pull_ok = True
+
+    def active_server(self):
+        return self.ready
+
+    def start_server(self, wait=25):
+        return self.ready
+
+    def models(self):
+        return list(self.catalog)
+
+    def resolve_model(self, model=None):
+        return model or (self.catalog[0] if self.catalog else None)
+
+    def download_model(self, name, progress=None):
+        if not self.pull_ok:
+            return False
+
+        self.downloaded.append(name)
+        self.catalog.append(name)
+        return True
+
+    def list_by_command(self):
+        return ""
+
+
+class TestCliWithTheBundledEngine(CaseBrain):
+    def setUp(self):
+        super().setUp()
+        self.brain.ai.ollama = FakeLocalEngine()
+
+    def test_prepare_ai_downloads_the_recommended_model_when_there_is_none(self):
+        from brain.cli import prepare_ai
+
+        with mock.patch("brain.cli.recommend_model", return_value={"label": "phi-4-mini", "download_gb": 2.5, "explanation": "", "hardware": None}), \
+             mock.patch("builtins.input", return_value="y"):
+            ready, message = prepare_ai(self.brain, interactive=True)
+
+        self.assertTrue(ready)
+        self.assertEqual(message, "")
+        self.assertIn("phi-4-mini", self.brain.ai.ollama.downloaded)
+
+    def test_prepare_ai_is_ready_without_touching_ollama_when_a_model_is_installed(self):
+        from brain.cli import prepare_ai
+
+        self.brain.ai.ollama.catalog = ["phi-4-mini"]
+
+        self.assertEqual(prepare_ai(self.brain, interactive=False), (True, ""))
+
+    def test_prepare_ai_reports_the_engine_cannot_be_prepared(self):
+        from brain.cli import prepare_ai
+
+        self.brain.ai.ollama.ready = False
+
+        ready, message = prepare_ai(self.brain, interactive=False)
+
+        self.assertFalse(ready)
+        self.assertNotIn("Ollama", message)
+
+    def test_upgrade_ia_uses_the_bundled_catalog_not_ollamas(self):
+        from brain.ai.local_engine import LOCAL_LEVELS
+        from brain.cli import upgrade_model
+
+        with mock.patch("brain.cli.detect_hardware", return_value=machine(ram=4)):
+            self.assertEqual(upgrade_model(self.brain, auto=True), 0)
+
+        self.assertIn(self.brain.ai.ollama.downloaded[0], {level["label"] for level in LOCAL_LEVELS})
+
+    def test_diagnose_does_not_crash_with_the_bundled_engine(self):
+        from brain.cli import diagnose
+
+        diagnose(self.brain)  # just must not raise

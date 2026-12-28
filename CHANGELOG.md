@@ -6,6 +6,13 @@ All relevant BRAIN changes are documented in this file.
 
 ## Unreleased
 
+## [2.8.1] - 2026-12-28
+
+### Fixed
+
+* **The installer and `--upgrade-model` required Ollama even though BRAIN has had its own bundled AI engine since v2.6.0.** `INSTALAR.bat` would try to install Ollama and stop with an error if it couldn't, and `main.py --upgrade-model` (which the installer calls to pick and download a model) crashed or wrongly reported "Ollama not found" whenever the active engine was actually BRAIN's bundled one. Both now work correctly either way: if Ollama is already installed, nothing changes; if it isn't, BRAIN measures the computer, picks a model from its own catalog and downloads its own engine binary and that model, with no separate program needed and no installer failure. `main.py --diagnose` also now reports correctly on whichever engine is active instead of always labeling it "Ollama".
+* **The installer never installed `tinytuya`/`pyqrcode`**, the two packages the direct Tuya/Smart Life integration added in v2.8.0 needs. A fresh install showed "tinytuya package not installed (Tuya feature not available)" in Settings even on a brand-new install. `INSTALAR.bat` now installs them automatically, the same way it already does for `pywebview`.
+
 ## [2.8.0] - 2026-12-27
 
 ### Added

@@ -3,8 +3,12 @@
 #
 # Does, in order:
 #   1. Checks Python (installs it if missing).
-#   2. Checks Ollama (installs it if missing).
-#   3. Starts Ollama and downloads an AI model if there isn't one yet.
+#   2. Checks Ollama; if it is not found, it tries to install it, but it is
+#      optional - BRAIN works fine without it, using its own bundled AI
+#      engine instead.
+#   3. Starts Ollama (if present) and downloads an AI model if there isn't
+#      one yet; otherwise, BRAIN downloads its own bundled engine and a
+#      model that fits this PC, on its own.
 #   4. Tests that BRAIN starts, creates the shortcuts (desktop and Start
 #      menu) with its icon, and sets it to start with Windows.
 #
@@ -234,6 +238,46 @@ function Install-Pywebview {
     return $false
 }
 
+function Install-TuyaLocal {
+    param($python)
+
+    $prefix = $python.Prefix
+
+    & $python.Exe @prefix -c "import tinytuya, pyqrcode" 2>$null | Out-Null
+    if ($LASTEXITCODE -eq 0) {
+        return $true
+    }
+
+    # The portable "embeddable" Python does not ship pip; bootstrap it first
+    # (a no-op if Install-Pywebview already did this).
+    & $python.Exe @prefix -m pip --version 2>$null | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        try {
+            Write-Host "Preparing pip for the portable Python..."
+            $getPip = Join-Path $env:TEMP "get-pip.py"
+            Invoke-WebRequest -Uri "https://bootstrap.pypa.io/get-pip.py" -OutFile $getPip -UseBasicParsing
+            & $python.Exe @prefix $getPip --quiet
+            Remove-Item $getPip -ErrorAction SilentlyContinue
+        } catch {
+            Warn "Could not prepare pip: $($_.Exception.Message)"
+            Warn "BRAIN will not be able to control Tuya/Smart Life plugs and bulbs directly."
+            return $false
+        }
+    }
+
+    try {
+        Write-Host "Installing local Tuya/Smart Life support (tinytuya, pyqrcode)..."
+        & $python.Exe @prefix -m pip install --quiet --disable-pip-version-check tinytuya pyqrcode
+        if ($LASTEXITCODE -eq 0) {
+            Good "Tuya/Smart Life (local) ready."
+            return $true
+        }
+    } catch { }
+
+    Warn "Could not install tinytuya/pyqrcode; BRAIN will not be able to control Tuya/Smart Life plugs and bulbs directly."
+    return $false
+}
+
 # ---------------------------------------------------------------------
 # Ollama
 # ---------------------------------------------------------------------
@@ -359,26 +403,32 @@ try {
     Good "Python ready."
 
     Install-Pywebview $python | Out-Null
+    Install-TuyaLocal $python | Out-Null
 
-    Heading "2/4  Ollama (the local artificial intelligence)"
+    Heading "2/4  Local AI engine"
 
+    # Ollama is optional: if it is already installed, BRAIN keeps using it
+    # exactly as before. If not, BRAIN uses its own bundled AI engine
+    # instead (downloads its own binary and model, no separate program
+    # needed) - so a missing Ollama is never a reason to stop installing.
     $ollama = Find-Ollama
 
-    if (-not $ollama) {
+    if ($ollama) {
+        Good "Ollama found at $ollama"
+    } else {
         Install-Ollama
         $ollama = Find-Ollama
-    }
 
-    if (-not $ollama) {
-        Fail "Could not install Ollama. Download it from https://ollama.com/download, install it and run INSTALAR.bat again."
-        exit 1
+        if ($ollama) {
+            Good "Ollama installed at $ollama"
+        } else {
+            Warn "Could not install Ollama; BRAIN will use its own bundled AI engine instead (nothing else to install)."
+        }
     }
-
-    Good "Ollama installed at $ollama"
 
     Heading "3/4  AI model"
 
-    if (-not (Start-Ollama $ollama)) {
+    if ($ollama -and -not (Start-Ollama $ollama)) {
         Fail "Ollama does not start. Restart the computer and run INSTALAR.bat again."
         exit 1
     }
@@ -387,20 +437,29 @@ try {
     $prefix = $python.Prefix
     Push-Location $project
 
-    $installed = Get-InstalledModels
     $modelCode = 0
 
-    if ($Model -ne "") {
-        Write-Host "Downloading model $Model..."
-        & $ollama pull $Model
-        $modelCode = $LASTEXITCODE
-    } elseif ($installed.Count -gt 0) {
-        Good ("You already have models installed: " + ($installed -join ", "))
-        Write-Host "If you want BRAIN to pick a better model for your PC, use MEJORAR_IA.bat."
+    if ($ollama) {
+        $installed = Get-InstalledModels
+
+        if ($Model -ne "") {
+            Write-Host "Downloading model $Model..."
+            & $ollama pull $Model
+            $modelCode = $LASTEXITCODE
+        } elseif ($installed.Count -gt 0) {
+            Good ("You already have models installed: " + ($installed -join ", "))
+            Write-Host "If you want BRAIN to pick a better model for your PC, use MEJORAR_IA.bat."
+        } else {
+            # BRAIN measures the RAM and graphics card, picks the best model that
+            # fits this PC, downloads it through the same Ollama it will later use,
+            # and checks for itself that Ollama lists it.
+            & $python.Exe @prefix main.py --upgrade-model --auto
+            $modelCode = $LASTEXITCODE
+        }
     } else {
-        # BRAIN measures the RAM and graphics card, picks the best model that
-        # fits this PC, downloads it through the same Ollama it will later use,
-        # and checks for itself that Ollama lists it.
+        # No Ollama: BRAIN measures the computer, picks the best model from
+        # its own bundled catalog and downloads both the engine binary and
+        # the model on its own.
         & $python.Exe @prefix main.py --upgrade-model --auto
         $modelCode = $LASTEXITCODE
     }
@@ -412,13 +471,17 @@ try {
         exit 1
     }
 
-    $installed = Get-InstalledModels
+    if ($ollama) {
+        $installed = Get-InstalledModels
 
-    if ($installed.Count -gt 0) {
-        Good ("Models ready: " + ($installed -join ", "))
+        if ($installed.Count -gt 0) {
+            Good ("Models ready: " + ($installed -join ", "))
+        } else {
+            # BRAIN has already checked the model; this read is just informational.
+            Warn "The model has been downloaded. If BRAIN says it has no model, press the Download AI button inside BRAIN."
+        }
     } else {
-        # BRAIN has already checked the model; this read is just informational.
-        Warn "The model has been downloaded. If BRAIN says it has no model, press the Download AI button inside BRAIN."
+        Good "BRAIN's own AI engine is ready."
     }
 
     Heading "4/4  Checking BRAIN"

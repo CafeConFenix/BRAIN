@@ -20,12 +20,12 @@ BRAIN no controla cerraduras, puertas de garaje ni alarmas.
 ## Instalación en Windows
 
 1. Descarga el repositorio como ZIP y descomprímelo.
-2. Ejecuta INSTALAR.bat para preparar Python, Ollama y un modelo compatible.
+2. Ejecuta INSTALAR.bat para preparar Python y un modelo de IA compatible (usa Ollama si ya lo tienes; si no, descarga el motor propio de BRAIN).
 3. Abre BRAIN desde el acceso directo creado.
 
 También puedes ejecutar CREAR_SETUP.bat para construir un instalador gráfico. Esa compilación debe hacerse en Windows con Inno Setup instalado.
 
-**Versión actual:** el [release v2.8.0](https://github.com/CafeConFenix/BRAIN/releases) aparecerá cuando su flujo de GitHub Actions pase las pruebas de Windows y compile el instalador. Si prefieres instalar desde el código fuente, descarga el ZIP del repositorio, descomprímelo y ejecuta `INSTALAR.bat`.
+**Versión actual:** el [release v2.8.1](https://github.com/CafeConFenix/BRAIN/releases) aparecerá cuando su flujo de GitHub Actions pase las pruebas de Windows y compile el instalador. Si prefieres instalar desde el código fuente, descarga el ZIP del repositorio, descomprímelo y ejecuta `INSTALAR.bat`.
 
 ## Linux y macOS
 
@@ -67,7 +67,7 @@ El núcleo no requiere paquetes adicionales de pip.
 
 BRAIN incluye 105 herramientas para despensa, compras, recetas, domótica, energía, avisos, automatizaciones, salud, electrodomésticos, calendario, memoria, documentos y sistema.
 
-La última ejecución de CI consultada ejecutó 495 tests: 483 pasaron y 12 se omitieron. Los trabajos de Ubuntu y Windows finalizaron correctamente con Python 3.10 y 3.12. Esto no sustituye una prueba manual del instalador en un equipo Windows real, ni el nuevo vínculo directo con Tuya/Smart Life (v2.8.0) una prueba contra una cuenta o un dispositivo real — ver las "Limitaciones conocidas" de esa entrada del registro de cambios.
+La última ejecución de CI consultada ejecutó 512 tests: 500 pasaron y 12 se omitieron. Los trabajos de Ubuntu y Windows finalizaron correctamente con Python 3.10 y 3.12. Esto no sustituye una prueba manual del instalador en un equipo Windows real, ni el nuevo vínculo directo con Tuya/Smart Life (v2.8.0) una prueba contra una cuenta o un dispositivo real — ver las "Limitaciones conocidas" de esa entrada del registro de cambios.
 
 Para ejecutar las pruebas:
 

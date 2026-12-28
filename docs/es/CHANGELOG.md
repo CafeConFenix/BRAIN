@@ -6,6 +6,13 @@ Todos los cambios relevantes de BRAIN se documentan en este archivo.
 
 ## Sin publicar
 
+## [2.8.1] - 2026-12-28
+
+### Arreglado
+
+* **El instalador y `--upgrade-model` exigían tener Ollama aunque BRAIN tiene su propio motor de IA incorporado desde la v2.6.0.** `INSTALAR.bat` intentaba instalar Ollama y se detenía con un error si no lo conseguía, y `main.py --upgrade-model` (lo que llama el instalador para elegir y descargar un modelo) fallaba o decía erróneamente "Ollama no encontrado" cuando el motor activo era en realidad el propio de BRAIN. Ambos funcionan ahora correctamente en los dos casos: si ya tienes Ollama, no cambia nada; si no lo tienes, BRAIN mide el ordenador, elige un modelo de su propio catálogo y descarga su propio binario y ese modelo, sin necesidad de ningún programa aparte y sin que el instalador falle. `main.py --diagnose` también informa ya correctamente de cuál sea el motor activo, en vez de llamarlo siempre "Ollama".
+* **El instalador nunca instalaba `tinytuya`/`pyqrcode`**, los dos paquetes que necesita la integración directa de Tuya/Smart Life añadida en la v2.8.0. Una instalación recién hecha mostraba en Ajustes "paquete tinytuya no instalado (función Tuya no disponible)" incluso siendo nueva. `INSTALAR.bat` los instala ahora automáticamente, igual que ya hace con `pywebview`.
+
 ## [2.8.0] - 2026-12-27
 
 ### Añadido

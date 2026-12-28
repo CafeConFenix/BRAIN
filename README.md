@@ -6,7 +6,7 @@
 
 **A private, local-first AI assistant for your home — chat, pantry, shopping, solar energy and smart lights, running on your own PC. Works out of the box with its own bundled AI, or with Ollama if you already have it.**
 
-[![Version](https://img.shields.io/badge/version-2.8.0-5CC8C0?style=for-the-badge)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.8.1-5CC8C0?style=for-the-badge)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-MIT-F6BE55?style=for-the-badge)](LICENSE)
 [![Tests](https://img.shields.io/badge/tests-483%20passed%2C%2012%20skipped-2EA043?style=for-the-badge)](tests)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-0F1722?style=for-the-badge)](#-one-click-install-on-windows)
@@ -119,14 +119,14 @@ No terminal, no `pip`, no config files.
 **Release status:** the [v2.7.1 release](https://github.com/CafeConFenix/BRAIN/releases) will appear after its GitHub Actions workflow passes the Windows test suite and builds the installer. If you prefer to install from source, download the repository ZIP, extract it and run `INSTALAR.bat`.
 
 1. **Download** the repo as ZIP and extract it (don't run from inside the ZIP).
-2. **Double-click `INSTALAR.bat`.** It installs Python and Ollama if missing, measures your PC, downloads the best model that fits and creates the **BRAIN** icon on your desktop and Start menu (with the logo), set to start with Windows.
+2. **Double-click `INSTALAR.bat`.** It installs Python, measures your PC, downloads the best AI model that fits and creates the **BRAIN** icon on your desktop and Start menu (with the logo), set to start with Windows. If you already have Ollama it is used as before; if not, nothing else needs installing — BRAIN downloads and uses its own bundled AI engine instead.
 3. **Double-click the BRAIN icon.** Done.
 
 Prefer a wizard installer? Double-click **`CREAR_SETUP.bat`** once: it builds a single **`instalbrain (version).exe`** (with Inno Setup) you can copy to any PC. Python is bundled, there is no console window, it installs to `%LOCALAPPDATA%\BRAIN`, keeps your data on updates and registers an uninstaller under *Settings → Apps*.
 
 | File | What it does |
 | --- | --- |
-| `INSTALAR.bat` | One-time setup: Python, Ollama, model, shortcuts, autostart |
+| `INSTALAR.bat` | One-time setup: Python, AI engine (Ollama if present, bundled otherwise), model, shortcuts, autostart |
 | `CREAR_SETUP.bat` | Builds a shareable `instalbrain (version).exe` wizard |
 | `INICIAR.bat` | Starts BRAIN as a desktop app (own window + tray icon) |
 | `INICIAR_NAVEGADOR.bat` | Starts BRAIN in your browser instead |
@@ -263,7 +263,7 @@ All optional, via environment variables:
 
 - BRAIN and its AI run locally, with no telemetry. If you connect Home Assistant, device status and commands go through it; model inference and other BRAIN data remain on your PC.
 - BRAIN never operates locks, garage doors or alarms, whatever the model says.
-- **Tested vs. unverified:** the latest CI run executed 495 tests: 483 passed and 12 were skipped. CI passed on Ubuntu and Windows. This automated coverage is not a substitute for a real Windows installer and desktop smoke test. The Windows-only shell pieces — tray icon, toast notifications, the native `pywebview` window, the installer `.exe` build and Whisper on real audio — were written to documented behaviour (Microsoft's for the Windows-only pieces, `pywebview`'s own for the window itself) but could not be exercised on a real Windows machine in CI. The `pywebview` window in particular needs real-world testing on Windows; if it fails to open for any reason, BRAIN falls back to your default browser automatically. The new direct Tuya/Smart Life link (v2.8.0) likewise could not be exercised against a real Tuya account or device — see the v2.8.0 changelog entry's "Known limitations". Bug reports from Windows users are very welcome.
+- **Tested vs. unverified:** the latest CI run executed 512 tests: 500 passed and 12 were skipped. CI passed on Ubuntu and Windows. This automated coverage is not a substitute for a real Windows installer and desktop smoke test. The Windows-only shell pieces — tray icon, toast notifications, the native `pywebview` window, the installer `.exe` build and Whisper on real audio — were written to documented behaviour (Microsoft's for the Windows-only pieces, `pywebview`'s own for the window itself) but could not be exercised on a real Windows machine in CI. The `pywebview` window in particular needs real-world testing on Windows; if it fails to open for any reason, BRAIN falls back to your default browser automatically. The new direct Tuya/Smart Life link (v2.8.0) likewise could not be exercised against a real Tuya account or device — see the v2.8.0 changelog entry's "Known limitations". Bug reports from Windows users are very welcome.
 
 ---
 

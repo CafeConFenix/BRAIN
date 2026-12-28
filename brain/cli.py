@@ -4,7 +4,7 @@ import re
 import subprocess
 import time
 
-from brain.ai.ollama import OllamaError, find_executable
+from brain.ai.ollama import Ollama, OllamaError, find_executable
 from brain.core.config import Config
 from brain.i18n import t
 from brain.utils.processes import execute
@@ -22,16 +22,18 @@ Commands:
 
 def prepare_ai(brain, interactive=True):
     """
-    Checks that Ollama and a model are ready, and gets them ready if it can.
+    Checks that the active AI engine (Ollama, or BRAIN's own bundled engine)
+    and a model are ready, and gets them ready if it can.
 
     Returns (True, "") if everything is ready, or (False, message) with what
     needs to be done to fix it.
     """
 
     ollama = brain.ai.ollama
+    is_ollama = isinstance(ollama, Ollama)
 
     if not ollama.active_server():
-        if find_executable() is None:
+        if is_ollama and find_executable() is None:
             if os.name == "nt":
                 return False, t(
                     "I can't find Ollama on this computer. Run INSTALL.bat "
@@ -44,10 +46,15 @@ def prepare_ai(brain, interactive=True):
             )
 
         if interactive:
-            print(t("Starting Ollama..."))
+            print(t("Starting Ollama...") if is_ollama else t("Preparing BRAIN's own AI engine..."))
 
         if not ollama.start_server():
-            return False, t("I was not able to start Ollama. Open it from the Start menu and try again.")
+            if is_ollama:
+                return False, t("I was not able to start Ollama. Open it from the Start menu and try again.")
+
+            return False, t(
+                "I was not able to prepare BRAIN's own AI engine. Check your internet connection and try again."
+            )
 
     try:
         models = [m for m in ollama.models() if "embed" not in m.lower()]
@@ -57,14 +64,22 @@ def prepare_ai(brain, interactive=True):
     if models:
         return True, ""
 
-    model = Config.MODEL or recommend_model()["label"]
+    if is_ollama:
+        model = Config.MODEL or recommend_model()["label"]
+        message = t("Ollama has no AI model installed. Download it with: ollama pull {0}", model)
+    else:
+        from brain.ai.local_engine import LOCAL_LEVELS
 
-    message = t("Ollama has no AI model installed. Download it with: ollama pull {0}", model)
+        model = Config.MODEL or recommend_model(levels=LOCAL_LEVELS)["label"]
+        message = t("BRAIN's own AI engine has no model installed yet. Open Settings and press Download.")
 
     if not interactive:
         return False, message
 
-    print(t("\nOllama has no AI model installed. BRAIN needs one ({0}, about 2.5 GB).", model))
+    if is_ollama:
+        print(t("\nOllama has no AI model installed. BRAIN needs one ({0}, about 2.5 GB).", model))
+    else:
+        print(t("\nBRAIN's own AI engine has no model installed yet. It needs one ({0}).", model))
 
     try:
         response = input(t("Do you want to download it now? (y/n): ")).strip().lower()
@@ -134,13 +149,19 @@ def diagnose(brain):
     """Shows the system's state (useful to see what's wrong)."""
 
     ollama = brain.ai.ollama
+    is_ollama = isinstance(ollama, Ollama)
 
     print("\n=== " + t("BRAIN DIAGNOSTICS") + " ===")
     print(f"{t('BRAIN version')}    : {Config.VERSION}")
     print(f"Python           : {platform.python_version()} ({platform.system()} {platform.release()})")
     print(f"{t('Data')}             : {Config.DATA}")
-    print(f"{t('Ollama (program)')} : {find_executable() or t('NOT FOUND')}")
-    print(f"{t('Ollama (server)')}  : {'active' if ollama.active_server() else t('off')} {t('at')} {ollama.url}")
+
+    if is_ollama:
+        print(f"{t('Ollama (program)')} : {find_executable() or t('NOT FOUND')}")
+        print(f"{t('Ollama (server)')}  : {'active' if ollama.active_server() else t('off')} {t('at')} {ollama.url}")
+    else:
+        print(f"{t('AI engine')}        : {t('BRAIN bundled engine')}")
+        print(f"{t('Engine (server)')}  : {'active' if ollama.active_server() else t('off')} {t('at')} {ollama.url}")
 
     try:
         models = ollama.models()
@@ -151,11 +172,12 @@ def diagnose(brain):
     except OllamaError as error:
         print(f"{t('Models')}           : {t('not available')} ({error})")
 
-    if os.environ.get("OLLAMA_HOST"):
-        print(f"OLLAMA_HOST      : {os.environ['OLLAMA_HOST']}")
+    if is_ollama:
+        if os.environ.get("OLLAMA_HOST"):
+            print(f"OLLAMA_HOST      : {os.environ['OLLAMA_HOST']}")
 
-    if os.environ.get("OLLAMA_MODELS"):
-        print(f"OLLAMA_MODELS    : {os.environ['OLLAMA_MODELS']}")
+        if os.environ.get("OLLAMA_MODELS"):
+            print(f"OLLAMA_MODELS    : {os.environ['OLLAMA_MODELS']}")
 
     listing = ollama.list_by_command()
 
@@ -174,7 +196,14 @@ def diagnose(brain):
         print(t("Programs listening on that port: {0}", ', '.join(listen)))
 
     try:
-        recommended = recommend_model()
+        levels = None
+
+        if not is_ollama:
+            from brain.ai.local_engine import LOCAL_LEVELS
+
+            levels = LOCAL_LEVELS
+
+        recommended = recommend_model(levels=levels)
         print(f"{t('Your computer')}    : {recommended['hardware'].summary()}")
         print(t("Ideal model     : {0} (install it with UPGRADE_AI.bat)", recommended["label"]))
     except Exception as error:
@@ -438,11 +467,18 @@ def upgrade_model(brain, auto=False):
     """
 
     ollama = brain.ai.ollama
+    is_ollama = isinstance(ollama, Ollama)
+    levels = None
+
+    if not is_ollama:
+        from brain.ai.local_engine import LOCAL_LEVELS
+
+        levels = LOCAL_LEVELS
 
     print("\n=== " + t("UPGRADE BRAIN'S AI") + " ===")
     print(t("Measuring your computer..."))
 
-    recommended = recommend_model(detect_hardware())
+    recommended = recommend_model(detect_hardware(), levels=levels)
     label = recommended["label"]
 
     print(recommended["hardware"].summary())
@@ -454,15 +490,21 @@ def upgrade_model(brain, auto=False):
     print(recommended["explanation"])
 
     if not ollama.active_server():
-        print("\n" + t("Starting Ollama..."))
+        print("\n" + (t("Starting Ollama...") if is_ollama else t("Preparing BRAIN's own AI engine...")))
 
         if not ollama.start_server(wait=90):
-            print(f"[{t('Error')}] " + t("I can't start Ollama. Run INSTALL.bat or open it from the Start menu."))
+            if is_ollama:
+                print(f"[{t('Error')}] " + t("I can't start Ollama. Run INSTALL.bat or open it from the Start menu."))
+            else:
+                print(f"[{t('Error')}] " + t("I can't prepare BRAIN's own AI engine. Check your internet connection and try again."))
+
             return 1
 
     installed_models = ollama.models()
 
-    if ollama._find_model(label, installed_models):
+    already_installed = ollama._find_model(label, installed_models) if is_ollama else label in installed_models
+
+    if already_installed:
         save_model(label)
         print(t("\nYou already have {0} installed. BRAIN will use it.", label))
         return 0
@@ -477,7 +519,7 @@ def upgrade_model(brain, auto=False):
             print(t("OK, nothing is changed."))
             return 0
 
-    for candidate in [label] + alternatives(label):
+    for candidate in [label] + alternatives(label, levels=levels):
         print(t("\nDownloading {0} (only the first time, it may take a while)...", candidate))
 
         try:
@@ -487,7 +529,7 @@ def upgrade_model(brain, auto=False):
             return 1
 
         if correct:
-            if not _appears_in_ollama(ollama, candidate):
+            if is_ollama and not _appears_in_ollama(ollama, candidate):
                 print(t("[!] Ollama says it downloaded {0} but I don't see it in its list.", candidate))
                 print("    " + t("There may be two different copies of Ollama on this PC. Run DIAGNOSTICS.bat and send me what it shows."))
                 return 1
@@ -495,7 +537,7 @@ def upgrade_model(brain, auto=False):
             save_model(candidate)
             print(t("\nDone: BRAIN will use {0}.", candidate))
 
-            if installed_models:
+            if is_ollama and installed_models:
                 print(t("You can delete the old models to free up space (ollama rm name)."))
 
             return 0
