@@ -155,7 +155,7 @@ class SmartHome(ModuleBase):
 
         return None
 
-    def _tuya_values(self, device):
+    def _tuya_values(self, device, located=None):
         """Current {dp_code: value} of one linked Tuya device (cached a bit:
         each read is a real network round-trip to the device)."""
 
@@ -165,7 +165,7 @@ class SmartHome(ModuleBase):
         if cached is not None and now - cached[1] < TUYA_CACHE_SECONDS:
             return cached[0]
 
-        values, ip = tuya_local.read_status(device)
+        values, ip = tuya_local.read_status(device, located=located)
         self._tuya_status[device["id"]] = (values, now)
 
         if ip and ip != device.get("ip"):
@@ -187,7 +187,18 @@ class SmartHome(ModuleBase):
         if not (tuya_local.available() and tuya_local.linked()):
             return catalog
 
-        for device in tuya_local.read_devices():
+        devices = tuya_local.read_devices()
+
+        try:
+            # One single UDP scan for every device, instead of one per
+            # device - see tuya_local.locate()'s docstring for why doing
+            # this in a loop can fail with WinError 10048 on Windows.
+            located_by_id = tuya_local.locate_all([device["id"] for device in devices])
+        except TuyaLocalError as error:
+            logger.error(f"Tuya device discovery: {error}")
+            located_by_id = {}
+
+        for device in devices:
             domain = TUYA_DOMAIN_BY_CATEGORY.get(device["category"])
 
             if domain is None:
@@ -197,7 +208,7 @@ class SmartHome(ModuleBase):
             name = device["name"]
 
             try:
-                values = self._tuya_values(device)
+                values = self._tuya_values(device, located=located_by_id.get(device["id"]))
             except TuyaLocalError as error:
                 logger.error(f"Tuya device refresh ({name}): {error}")
                 values = None

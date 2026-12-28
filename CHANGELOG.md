@@ -6,6 +6,16 @@ All relevant BRAIN changes are documented in this file.
 
 ## Unreleased
 
+## [2.8.4] - 2026-12-28
+
+### Fixed
+
+* **Refreshing the Tuya/Smart Life device list could fail with "WinError 10048: only one usage of each socket address is normally permitted".** Each linked device's status was being read with its own separate UDP network scan (tinytuya listening for broadcasts on fixed ports), one right after another; with two or more devices, a new scan could start before the previous one's socket was fully released by Windows. All of a household's Tuya devices are now located with a single scan per refresh instead of one scan per device.
+
+### Changed
+
+* If BRAIN's own native window can't be created for any reason (falling back to opening the page in the normal browser instead), the actual reason is now written to the error log (`errors.log`, see `DIAGNOSTICO.bat`) instead of being silently discarded - needed to track down reports of this happening.
+
 ## [2.8.3] - 2026-12-28
 
 ### Fixed

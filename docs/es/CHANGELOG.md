@@ -6,6 +6,16 @@ Todos los cambios relevantes de BRAIN se documentan en este archivo.
 
 ## Sin publicar
 
+## [2.8.4] - 2026-12-28
+
+### Arreglado
+
+* **Actualizar la lista de dispositivos Tuya/Smart Life podía fallar con "WinError 10048: solo se permite un uso de cada dirección de socket"**. El estado de cada dispositivo vinculado se leía con su propio escaneo de red UDP independiente (tinytuya escuchando difusiones en puertos fijos), uno detrás de otro; con dos o más dispositivos, un nuevo escaneo podía empezar antes de que Windows liberara del todo el socket del anterior. Ahora todos los dispositivos Tuya de una casa se localizan con un único escaneo por actualización, en vez de uno por dispositivo.
+
+### Cambiado
+
+* Si la ventana propia de BRAIN no se puede crear por cualquier motivo (y se recurre a abrir la página en el navegador normal), el motivo real se escribe ahora en el registro de errores (`errors.log`, ver `DIAGNOSTICO.bat`) en vez de descartarse en silencio - necesario para poder averiguar por qué pasa esto quien lo reporte.
+
 ## [2.8.3] - 2026-12-28
 
 ### Arreglado

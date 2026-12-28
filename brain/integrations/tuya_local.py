@@ -525,6 +525,14 @@ def locate(device):
     Current (ip, version) of a linked device, from its last-seen UDP
     broadcast if tinytuya can hear one right now, otherwise the last
     known IP (version unknown).
+
+    For a single, one-off device (for example, sending a command from the
+    panel). Refreshing several devices at once (the catalog) must use
+    locate_all() instead - calling this once per device in a loop opens and
+    closes a fresh UDP listening socket on fixed ports every time, and on
+    Windows that can fail with WinError 10048 ("only one usage of each
+    socket address is normally permitted") if the previous socket has not
+    been fully released yet.
     """
 
     import tinytuya
@@ -535,6 +543,35 @@ def locate(device):
         return found["ip"], found.get("version")
 
     return device.get("ip") or None, None
+
+
+def locate_all(device_ids):
+    """
+    Current (ip, version) of several linked devices, from a single UDP
+    scan - see locate()'s docstring for why this matters instead of
+    calling locate() once per device.
+
+    Returns {device_id: (ip, version)}; a device_id that is not in the
+    result simply was not heard from during the scan.
+    """
+
+    ids = tuple(dict.fromkeys(device_ids))  # de-duplicated, order kept
+
+    if not ids:
+        return {}
+
+    from tinytuya import scanner
+
+    try:
+        found = scanner.devices(verbose=False, poll=False, forcescan=False, byID=True, wantids=ids)
+    except Exception as error:
+        raise TuyaLocalError(str(error))
+
+    return {
+        gateway_id: (result.get("ip"), result.get("version"))
+        for gateway_id, result in found.items()
+        if gateway_id in ids and result.get("ip")
+    }
 
 
 def _device_client(device, ip, version):
@@ -553,10 +590,18 @@ def _named_values(device, dps):
     return {dp_codes[str(dp_id)]: value for dp_id, value in dps.items() if str(dp_id) in dp_codes}
 
 
-def read_status(device):
-    """Current DP values of one linked device, as {dp_code: value}."""
+def read_status(device, located=None):
+    """
+    Current DP values of one linked device, as {dp_code: value}.
 
-    ip, version = locate(device)
+    `located`, if given, is the (ip, version) already found for this device
+    (typically from a prior locate_all() call covering several devices at
+    once) - pass it when refreshing more than one device so each one does
+    not trigger its own UDP scan. Without it, this device is located on its
+    own.
+    """
+
+    ip, version = located if located is not None else locate(device)
 
     if not ip:
         raise TuyaLocalError("{0} was not found on the local network.".format(device["name"]))

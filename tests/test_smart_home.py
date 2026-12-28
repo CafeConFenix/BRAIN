@@ -213,6 +213,16 @@ def _fake_tinytuya():
     fake.find_device = mock.Mock(return_value={"ip": "192.168.1.50", "version": 3.3})
     fake.Device = FakeTinyTuyaDevice
 
+    located = {
+        "plug1": {"ip": "192.168.1.50", "version": 3.3},
+        "bulb1": {"ip": "192.168.1.51", "version": 3.3},
+    }
+    fake.scanner.devices = mock.Mock(
+        side_effect=lambda **kwargs: {
+            gateway_id: located[gateway_id] for gateway_id in kwargs.get("wantids", ()) if gateway_id in located
+        }
+    )
+
     return fake
 
 

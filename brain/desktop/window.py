@@ -17,6 +17,8 @@ instead of refusing to start - see open_window()'s return value.
 import threading
 from typing import Callable, Optional
 
+from brain.core import logger
+
 # Window title: also used to identify BRAIN's window.
 TITLE = "BRAIN"
 
@@ -62,7 +64,8 @@ def open_window(
 
         try:
             import webview
-        except Exception:
+        except Exception as error:
+            logger.error(f"BRAIN's own window is not available (pywebview is not installed: {error}); opening the browser instead.")
             return None
 
         def _closing():
@@ -89,7 +92,8 @@ def open_window(
 
             if on_closed is not None:
                 window.events.closed += on_closed
-        except Exception:
+        except Exception as error:
+            logger.error(f"BRAIN's own window could not be created ({error}); opening the browser instead.")
             return None
 
         _window = window

@@ -428,6 +428,62 @@ class TestLocalControl(unittest.TestCase):
             with self.assertRaises(TuyaLocalError):
                 tuya_local.send_values(self.device, {"bright_value": 500})
 
+    def test_locate_all_scans_once_for_every_device(self):
+        # Refreshing N devices must trigger exactly one UDP scan, not one
+        # scan per device - calling tinytuya.find_device() in a loop opens
+        # and closes a fresh socket on fixed ports every time, which can
+        # fail with WinError 10048 on Windows if the previous one has not
+        # been released yet.
+        fake = mock.Mock()
+        fake.scanner.devices = mock.Mock(
+            return_value={
+                "dev1": {"ip": "192.168.1.20", "version": 3.3},
+                "dev2": {"ip": "192.168.1.21", "version": 3.4},
+            }
+        )
+
+        with mock.patch.dict(sys.modules, {"tinytuya": fake}):
+            located = tuya_local.locate_all(["dev1", "dev2", "dev1"])  # a duplicate id is harmless
+
+        self.assertEqual(located, {"dev1": ("192.168.1.20", 3.3), "dev2": ("192.168.1.21", 3.4)})
+        fake.scanner.devices.assert_called_once()
+        self.assertEqual(fake.scanner.devices.call_args.kwargs["wantids"], ("dev1", "dev2"))
+
+    def test_locate_all_with_no_ids_does_not_scan(self):
+        fake = mock.Mock()
+
+        with mock.patch.dict(sys.modules, {"tinytuya": fake}):
+            self.assertEqual(tuya_local.locate_all([]), {})
+
+        fake.scanner.devices.assert_not_called()
+
+    def test_locate_all_drops_devices_not_heard_from(self):
+        fake = mock.Mock()
+        fake.scanner.devices = mock.Mock(return_value={"dev1": {"ip": "192.168.1.20", "version": 3.3}})
+
+        with mock.patch.dict(sys.modules, {"tinytuya": fake}):
+            located = tuya_local.locate_all(["dev1", "dev2"])
+
+        self.assertEqual(located, {"dev1": ("192.168.1.20", 3.3)})
+
+    def test_locate_all_reports_a_scan_failure_clearly(self):
+        fake = mock.Mock()
+        fake.scanner.devices = mock.Mock(side_effect=OSError("[WinError 10048] ..."))
+
+        with mock.patch.dict(sys.modules, {"tinytuya": fake}):
+            with self.assertRaises(TuyaLocalError):
+                tuya_local.locate_all(["dev1"])
+
+    def test_read_status_uses_a_precomputed_location_instead_of_scanning(self):
+        fake = _fake_tinytuya(find_result={"ip": None, "version": None})
+
+        with mock.patch.dict(sys.modules, {"tinytuya": fake}):
+            values, ip = tuya_local.read_status(self.device, located=("192.168.1.77", 3.3))
+
+        self.assertEqual(ip, "192.168.1.77")
+        self.assertEqual(values, {"switch_1": True})
+        fake.find_device.assert_not_called()
+
 
 @unittest.skipUnless(_has_cryptography(), "needs the real `cryptography` package (optional, see requirements.txt)")
 class TestRealAesGcmRoundTrip(unittest.TestCase):
