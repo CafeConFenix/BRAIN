@@ -6,6 +6,12 @@ All relevant BRAIN changes are documented in this file.
 
 ## Unreleased
 
+## [2.8.3] - 2026-12-28
+
+### Fixed
+
+* **v2.8.2 still didn't actually bundle `tinytuya`/`pyqrcode`.** The fix added the right pip install step, but it silently failed every time: `pyqrcode` has no prebuilt wheel on PyPI, so pip has to build it from source, and its isolated build environment doesn't include `setuptools` (no longer part of Python's standard library) — the whole install command failed with `ModuleNotFoundError: No module named 'setuptools'` and the (non-fatal, so easy to miss) warning was the only sign of it, in both the graphical installer's build log and `INSTALAR.bat`. Both now install `setuptools`/`wheel` first and build `pyqrcode` without an isolated environment, so the install actually succeeds. Confirmed this time by reading the actual GitHub Actions build log line by line, not just the exit code.
+
 ## [2.8.2] - 2026-12-28
 
 ### Fixed

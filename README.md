@@ -6,7 +6,7 @@
 
 **A private, local-first AI assistant for your home — chat, pantry, shopping, solar energy and smart lights, running on your own PC. Works out of the box with its own bundled AI, or with Ollama if you already have it.**
 
-[![Version](https://img.shields.io/badge/version-2.8.2-5CC8C0?style=for-the-badge)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.8.3-5CC8C0?style=for-the-badge)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-MIT-F6BE55?style=for-the-badge)](LICENSE)
 [![Tests](https://img.shields.io/badge/tests-483%20passed%2C%2012%20skipped-2EA043?style=for-the-badge)](tests)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-0F1722?style=for-the-badge)](#-one-click-install-on-windows)

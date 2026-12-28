@@ -80,8 +80,16 @@ Invoke-WebRequest -Uri "https://bootstrap.pypa.io/get-pip.py" -OutFile $getPip -
 & $pythonExe $getPip --quiet
 Remove-Item $getPip -Force
 
+& $pythonExe -m pip install --quiet --disable-pip-version-check setuptools wheel
+
 Write-Host "Bundling optional packages (pywebview, tinytuya, pyqrcode)..."
-& $pythonExe -m pip install --quiet --disable-pip-version-check pywebview tinytuya pyqrcode
+# pyqrcode has no prebuilt wheel on PyPI, so pip has to build it from source;
+# its isolated build environment does not include setuptools (removed from
+# Python's own standard library), so the build fails unless setuptools/wheel
+# are installed first (just above) and isolation is skipped. pywebview and
+# tinytuya have real wheels, so this changes nothing for them - they are
+# never built from source either way.
+& $pythonExe -m pip install --quiet --disable-pip-version-check --no-build-isolation pywebview tinytuya pyqrcode
 if ($LASTEXITCODE -ne 0) {
     Write-Host "Warning: could not bundle pywebview/tinytuya/pyqrcode; BRAIN will still work, just without the native window and without local Tuya/Smart Life control." -ForegroundColor Yellow
 }

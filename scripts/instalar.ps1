@@ -266,8 +266,15 @@ function Install-TuyaLocal {
     }
 
     try {
+        # pyqrcode has no prebuilt wheel on PyPI, so pip has to build it from
+        # source; its isolated build environment does not include setuptools
+        # (removed from Python's own standard library), so the build fails
+        # unless setuptools/wheel are installed first and isolation is
+        # skipped (pywebview and tinytuya have real wheels, so this changes
+        # nothing for them - they are never built from source).
+        & $python.Exe @prefix -m pip install --quiet --disable-pip-version-check setuptools wheel
         Write-Host "Installing local Tuya/Smart Life support (tinytuya, pyqrcode)..."
-        & $python.Exe @prefix -m pip install --quiet --disable-pip-version-check tinytuya pyqrcode
+        & $python.Exe @prefix -m pip install --quiet --disable-pip-version-check --no-build-isolation tinytuya pyqrcode
         if ($LASTEXITCODE -eq 0) {
             Good "Tuya/Smart Life (local) ready."
             return $true

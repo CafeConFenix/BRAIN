@@ -6,6 +6,12 @@ Todos los cambios relevantes de BRAIN se documentan en este archivo.
 
 ## Sin publicar
 
+## [2.8.3] - 2026-12-28
+
+### Arreglado
+
+* **La v2.8.2 seguía sin instalar de verdad `tinytuya`/`pyqrcode`.** El arreglo añadía el paso de pip correcto, pero fallaba en silencio siempre: `pyqrcode` no tiene wheel precompilada en PyPI, así que pip tiene que compilarla desde el código fuente, y su entorno de compilación aislado no incluye `setuptools` (ya no forma parte de la biblioteca estándar de Python) — el comando de instalación entero fallaba con `ModuleNotFoundError: No module named 'setuptools'`, y el aviso (no fatal, por eso pasaba desapercibido) era la única pista, tanto en el registro de compilación del instalador gráfico como en `INSTALAR.bat`. Ambos instalan ahora `setuptools`/`wheel` primero y compilan `pyqrcode` sin entorno aislado, así que la instalación ya funciona de verdad. Esta vez confirmado leyendo línea a línea el registro real de la compilación en GitHub Actions, no solo el código de salida.
+
 ## [2.8.2] - 2026-12-28
 
 ### Arreglado
