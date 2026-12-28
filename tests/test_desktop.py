@@ -233,7 +233,7 @@ class TestDesktop(CaseBrain):
             i18n.reset()
 
     def test_version(self):
-        self.assertEqual(Config.VERSION, "2.8.1")
+        self.assertEqual(Config.VERSION, "2.8.2")
 
 
 class TestPackage(unittest.TestCase):
@@ -281,6 +281,26 @@ class TestPackage(unittest.TestCase):
         iss = (ROOT / "instalador" / "brain.iss").read_text(encoding="utf-8-sig")
         self.assertIn("{#PythonDir}", iss)
         self.assertNotIn("Invoke-WebRequest", iss)
+
+    def test_instalador_grafico_bundles_the_optional_packages(self):
+        # The graphical installer ships its own portable Python with no pip
+        # and no internet access at install time, so pywebview/tinytuya/
+        # pyqrcode must be bundled into it while it is being built, or BRAIN
+        # ends up installed with none of them (native window, Tuya/Smart
+        # Life local control) no matter what scripts/instalar.ps1 does.
+        create = (ROOT / "instalador" / "crear_setup.ps1").read_text()
+        self.assertIn("get-pip.py", create)
+        self.assertIn("pywebview", create)
+        self.assertIn("tinytuya", create)
+        self.assertIn("pyqrcode", create)
+
+    def test_instalador_grafico_no_dice_that_ollama_is_necesario(self):
+        # Ollama is optional since v2.6.0 (BRAIN has its own bundled AI
+        # engine); the task description used to call it "needed", which is
+        # no longer true.
+        iss = (ROOT / "instalador" / "brain.iss").read_text(encoding="utf-8-sig")
+        self.assertNotIn("needed for the artificial intelligence", iss)
+        self.assertIn("optional", iss.lower())
 
 
 if __name__ == "__main__":

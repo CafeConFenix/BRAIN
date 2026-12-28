@@ -6,6 +6,12 @@ Todos los cambios relevantes de BRAIN se documentan en este archivo.
 
 ## Sin publicar
 
+## [2.8.2] - 2026-12-28
+
+### Arreglado
+
+* **El arreglo de la v2.8.1 no llegaba al instalador gráfico** (`instalbrain (versión).exe`, el que construye `CREAR_SETUP.bat`/`crear_setup.ps1`). Ese instalador tiene su propio camino de código, separado del de `INSTALAR.bat`: incluye su propio Python portable, y su asistente seguía ofreciendo una tarea "Install Ollama (needed for the artificial intelligence)" — incorrecta, porque el motor de IA incorporado de BRAIN no necesita Ollama para nada — y nunca instalaba `pywebview`/`tinytuya`/`pyqrcode` en ese Python portable (no tiene acceso a internet ni a pip durante la instalación para hacerlo). Arreglado: `crear_setup.ps1` ahora prepara pip e instala esos tres paquetes dentro del Python portable mientras construye el instalador, así que ya van incluidos dentro del `.exe`; la tarea de Ollama del asistente ahora se etiqueta correctamente como opcional y no viene marcada por defecto.
+
 ## [2.8.1] - 2026-12-28
 
 ### Arreglado

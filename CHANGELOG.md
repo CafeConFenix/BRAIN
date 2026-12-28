@@ -6,6 +6,12 @@ All relevant BRAIN changes are documented in this file.
 
 ## Unreleased
 
+## [2.8.2] - 2026-12-28
+
+### Fixed
+
+* **v2.8.1's fix didn't reach the graphical installer (`instalbrain (version).exe`, built by `CREAR_SETUP.bat`/`crear_setup.ps1`).** That installer has its own, separate code path from `INSTALAR.bat`'s: it bundles its own portable Python, and its installer wizard still offered an "Install Ollama (needed for the artificial intelligence)" task — wrong, since BRAIN's bundled AI engine needs no Ollama at all — and never installed `pywebview`/`tinytuya`/`pyqrcode` into that bundled Python in the first place (it has no internet access or pip at install time to do so). Fixed: `crear_setup.ps1` now bootstraps pip and installs those three packages into the bundled Python while building the installer, so they are already inside the `.exe`; the wizard's Ollama task is now correctly labelled optional and unchecked by default.
+
 ## [2.8.1] - 2026-12-28
 
 ### Fixed

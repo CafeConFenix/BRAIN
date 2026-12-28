@@ -6,7 +6,7 @@
 
 **A private, local-first AI assistant for your home — chat, pantry, shopping, solar energy and smart lights, running on your own PC. Works out of the box with its own bundled AI, or with Ollama if you already have it.**
 
-[![Version](https://img.shields.io/badge/version-2.8.1-5CC8C0?style=for-the-badge)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.8.2-5CC8C0?style=for-the-badge)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-MIT-F6BE55?style=for-the-badge)](LICENSE)
 [![Tests](https://img.shields.io/badge/tests-483%20passed%2C%2012%20skipped-2EA043?style=for-the-badge)](tests)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-0F1722?style=for-the-badge)](#-one-click-install-on-windows)
@@ -263,7 +263,7 @@ All optional, via environment variables:
 
 - BRAIN and its AI run locally, with no telemetry. If you connect Home Assistant, device status and commands go through it; model inference and other BRAIN data remain on your PC.
 - BRAIN never operates locks, garage doors or alarms, whatever the model says.
-- **Tested vs. unverified:** the latest CI run executed 512 tests: 500 passed and 12 were skipped. CI passed on Ubuntu and Windows. This automated coverage is not a substitute for a real Windows installer and desktop smoke test. The Windows-only shell pieces — tray icon, toast notifications, the native `pywebview` window, the installer `.exe` build and Whisper on real audio — were written to documented behaviour (Microsoft's for the Windows-only pieces, `pywebview`'s own for the window itself) but could not be exercised on a real Windows machine in CI. The `pywebview` window in particular needs real-world testing on Windows; if it fails to open for any reason, BRAIN falls back to your default browser automatically. The new direct Tuya/Smart Life link (v2.8.0) likewise could not be exercised against a real Tuya account or device — see the v2.8.0 changelog entry's "Known limitations". Bug reports from Windows users are very welcome.
+- **Tested vs. unverified:** the latest CI run executed 514 tests: 502 passed and 12 were skipped. CI passed on Ubuntu and Windows. This automated coverage is not a substitute for a real Windows installer and desktop smoke test. The Windows-only shell pieces — tray icon, toast notifications, the native `pywebview` window, the installer `.exe` build and Whisper on real audio — were written to documented behaviour (Microsoft's for the Windows-only pieces, `pywebview`'s own for the window itself) but could not be exercised on a real Windows machine in CI. The `pywebview` window in particular needs real-world testing on Windows; if it fails to open for any reason, BRAIN falls back to your default browser automatically. The new direct Tuya/Smart Life link (v2.8.0) likewise could not be exercised against a real Tuya account or device — see the v2.8.0 changelog entry's "Known limitations". Bug reports from Windows users are very welcome.
 
 ---
 

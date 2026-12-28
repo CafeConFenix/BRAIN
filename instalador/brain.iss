@@ -52,7 +52,7 @@ es.FinishedLabelNoIcons=La instalacion ha terminado.
 [Tasks]
 Name: "desktop"; Description: "Create a desktop icon"; GroupDescription: "Shortcuts:"
 Name: "startup"; Description: "Open BRAIN when the computer starts (sits next to the clock)"; GroupDescription: "Options:"
-Name: "ollama"; Description: "Install Ollama (needed for the artificial intelligence)"; GroupDescription: "Options:"; Check: not OllamaInstalled
+Name: "ollama"; Description: "Install Ollama too (optional - BRAIN already includes its own AI engine)"; GroupDescription: "Options:"; Check: not OllamaInstalled; Flags: unchecked
 
 [Files]
 Source: "{#Source}\*"; DestDir: "{app}"; Excludes: "data\*,tests\*,docs\*,docker\*,.git\*,__pycache__\*,*.pyc,instalbrain*.exe,Setup.exe,python\*,instalador\imagenes\*,instalador\brain.iss,.pytest_cache\*"; Flags: recursesubdirs createallsubdirs ignoreversion
@@ -66,7 +66,7 @@ Name: "{autodesktop}\BRAIN"; Filename: "{app}\python\pythonw.exe"; Parameters: "
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "BRAIN"; ValueData: """{app}\python\pythonw.exe"" ""{app}\main.py"" --desktop --background"; Flags: uninsdeletevalue; Tasks: startup
 
 [Run]
-Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\instalador\preparar_ollama.ps1"""; StatusMsg: "Installing Ollama (the artificial intelligence). This can take a few minutes..."; Flags: runhidden waituntilterminated; Tasks: ollama
+Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\instalador\preparar_ollama.ps1"""; StatusMsg: "Installing Ollama (optional). This can take a few minutes..."; Flags: runhidden waituntilterminated; Tasks: ollama
 Filename: "{app}\python\pythonw.exe"; Parameters: """{app}\main.py"" --desktop"; WorkingDir: "{app}"; Description: "Open BRAIN now"; Flags: nowait postinstall skipifsilent
 
 [Code]

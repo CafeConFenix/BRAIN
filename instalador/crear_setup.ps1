@@ -65,6 +65,27 @@ $lines += ".."
 $lines += "import site"
 Set-Content -Path $pth.FullName -Value $lines -Encoding ASCII
 
+# --- bundled optional packages ------------------------------------------
+# The portable "embeddable" Python ships neither pip nor these packages.
+# BRAIN works without them (native window, Tuya/Smart Life local control),
+# but since "Python is bundled, nothing else to install" is the whole
+# point of this installer, they are installed once here, at build time,
+# so they are already inside the .exe and nothing needs the internet (or
+# pip) again on the end user's PC.
+$pythonExe = Join-Path $python "python.exe"
+
+Write-Host "Preparing pip inside the bundled Python..."
+$getPip = Join-Path $work "get-pip.py"
+Invoke-WebRequest -Uri "https://bootstrap.pypa.io/get-pip.py" -OutFile $getPip -UseBasicParsing
+& $pythonExe $getPip --quiet
+Remove-Item $getPip -Force
+
+Write-Host "Bundling optional packages (pywebview, tinytuya, pyqrcode)..."
+& $pythonExe -m pip install --quiet --disable-pip-version-check pywebview tinytuya pyqrcode
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "Warning: could not bundle pywebview/tinytuya/pyqrcode; BRAIN will still work, just without the native window and without local Tuya/Smart Life control." -ForegroundColor Yellow
+}
+
 # --- build ------------------------------------------------------------
 Get-ChildItem -Path $project -Filter "instalbrain*.exe" -ErrorAction SilentlyContinue | Remove-Item -Force
 
