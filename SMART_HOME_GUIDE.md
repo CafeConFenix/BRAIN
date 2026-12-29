@@ -24,7 +24,7 @@ If your inverter (Huawei, Fronius, SolarEdge, Growatt, Solax, GoodWe, Victron, S
 * On the web, the **Energy now** panel shows, every 5 seconds, the panels' production, the home's consumption, whether you're buying or selling to the grid, and the battery.
 * You can ask: "How much am I using right now?" · "How much are the panels producing now?"
 
-BRAIN finds the sensors on its own. To pick them by hand or fix them, double-click **`CONFIGURAR_ENERGIA.bat`**. If your setup has no consumption sensor, BRAIN calculates it (production + what you buy from the grid).
+BRAIN finds the sensors on its own. To pick them by hand or fix them, open **Settings → Home and energy**. If your setup has no consumption sensor, BRAIN calculates it (production + what you buy from the grid).
 
 If your inverter doesn't show up in Home Assistant yet, add it under *Settings → Devices & Services* (almost every brand has an official integration).
 
@@ -49,8 +49,7 @@ Then, in Home Assistant, add your devices from *Settings → Devices & Services 
 ## Step 2: connect BRAIN (only once)
 
 1. In Home Assistant: click your name (bottom left) → **Security** tab → at the bottom, **Long-lived access tokens** → **Create token**. Name it `BRAIN`, **copy the long text** that appears (it's only shown once).
-2. In BRAIN, double-click **`CONFIGURAR_DOMOTICA.bat`**.
-3. Press Enter if BRAIN finds Home Assistant on its own, or type its address (for example `192.168.1.50:8123`). Paste the token (it won't be visible while pasting) and press Enter.
+2. In BRAIN, open **Settings → Home and energy**. Home Assistant is optional: if you use Tuya/Smart Life plugs or bulbs, link that account in the Tuya section instead; you do not need a Home Assistant server or token for those devices.
 4. If everything goes well, you'll see how many lights, blinds, etc. it found.
 
 The token is saved to `data\smart_home\home_assistant.json`, only on your PC. Don't share it or upload that folder to the internet.
