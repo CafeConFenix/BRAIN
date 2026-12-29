@@ -2599,7 +2599,7 @@ async function sondearTuya() {
       pararSondeoTuya();
       await pintarEstadoTuya();
       aviso("Cuenta de Tuya/Smart Life conectada");
-      if (p.discovering) sondearSincronizacionTuya();
+      if (p.discovering) { pararSincronizacionTuya(); sondearSincronizacionTuya(); }
       else refrescarDispositivos();
     } else {
       $("tuyaEstado").textContent = p.busy
