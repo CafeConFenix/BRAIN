@@ -53,7 +53,7 @@ jobs:
           if ($sourceVersion -ne $releaseVersion) {
             throw "Requested version $releaseVersion does not match source version $sourceVersion."
           }
-          "version=$releaseVersion" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "version=$releaseVersion`n", [System.Text.UTF8Encoding]::new($false))
       - name: Build Windows installer
         shell: pwsh
         run: .\instalador\crear_setup.ps1
