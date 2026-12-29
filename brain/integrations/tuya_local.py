@@ -104,8 +104,8 @@ _SCAN_LOCK = threading.Lock()
 # responding devices, a firewall silently dropping the broadcast, or some
 # other OS-level quirk should never be able to hang the whole page forever.
 # TinyTuya's normal UDP listening window is about 18 seconds.
-_SCAN_TIMEOUT = 20
-_SCAN_LOCK_TIMEOUT = 25
+_SCAN_TIMEOUT = 8
+_SCAN_LOCK_TIMEOUT = 12
 
 
 def _scan_with_timeout(call):
@@ -672,7 +672,7 @@ def locate_all(devices):
 
     try:
         found = _scan_with_timeout(
-            lambda: scanner.devices(verbose=False, poll=False, forcescan=False, byID=True, wantids=ids)
+            lambda: scanner.devices(verbose=False, scantime=5, poll=False, forcescan=False, byID=True, wantids=ids)
         )
     except TuyaLocalError:
         raise
