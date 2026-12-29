@@ -243,6 +243,11 @@ class TestPackage(unittest.TestCase):
 
         self.assertTrue((ROOT / "brain" / "desktop" / "brain.ico").exists())
 
+    def test_default_launcher_opens_a_browser_tab(self):
+        launcher = (ROOT / "INICIAR.bat").read_text(encoding="utf-8")
+        self.assertIn("main.py --web", launcher)
+        self.assertNotIn("main.py --desktop", launcher)
+
     def test_scripts_de_windows(self):
         for path in ("instalador/crear_setup.ps1", "instalador/preparar_ollama.ps1", "scripts/instalar.ps1", "CREAR_SETUP.bat", "CONFIGURAR_ACCESO.bat", "INICIAR.bat", "INICIAR_NAVEGADOR.bat", "CERRAR_BRAIN.bat"):
             data = (ROOT / path).read_bytes()
