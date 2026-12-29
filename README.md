@@ -77,8 +77,8 @@ BRAIN runs locally in your regular browser tab, with a Windows tray icon, native
 - Paste a messy list (`Milk, 2 units` / `2 x eggs`) and it is parsed into your pantry, fridge or freezer.
 - *"We ran out of rice"* → it lands on the shopping list. Recipes consider your pantry **plus** household basics (oil, salt, flour, water…); missing ingredients go to the shopping list in one step.
 
-### 🔔 Real desktop app
-- Own native window (via `pywebview` — no Edge, no Chrome, no browser profile or tabs), tray icon, starts with Windows, single instance.
+### 🔔 Browser-first app with Windows tray
+- Opens in your regular browser tab; the Windows tray icon keeps BRAIN and its notifications running in the background. Single-instance handling avoids duplicate servers.
 - Native Windows toasts with **your own sounds** (`.wav`, `.mp3`, `.ogg`, uploaded from Settings), per-type sounds and a do-not-disturb window.
 - Daily summary, reminders, calendar alerts and automation alerts that keep sounding when the window is closed.
 
