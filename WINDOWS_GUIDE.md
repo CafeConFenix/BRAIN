@@ -17,12 +17,11 @@ The installer measures your PC (memory, NVIDIA graphics card and disk space) and
 
 Double-click the **BRAIN** icon on the desktop (or in the Start menu).
 
-* BRAIN opens in **its own window**, tab-less and not depending on Brave or another browser (it uses Microsoft Edge, which already comes with Windows, or Chrome if you prefer).
-* The **BRAIN icon** appears next to the Windows clock (if you don't see it, click the ^ arrow on the taskbar). If you close the window, BRAIN **keeps running** and notifications keep sounding. Click the icon to open it again.
-* Right-click the icon: *Open BRAIN*, *Mute / unmute alerts*, *Start with Windows (yes / no)* and *Quit BRAIN* (this option does close it completely).
-* There are three ways to close it completely: right-click the icon → *Quit BRAIN*; the gear icon in Settings → *Close BRAIN completely*; or double-click `CERRAR_BRAIN.bat`.
-* Nothing happens if you open BRAIN twice: it just shows the window that was already open.
-* If you prefer your regular browser, use `INICIAR_NAVEGADOR.bat` (at <http://127.0.0.1:8765>).
+* BRAIN opens in a **new tab in your regular browser**. It no longer opens a separate, tab-less application window.
+* The **BRAIN icon** appears next to the Windows clock (if you don't see it, click the ^ arrow on the taskbar). Closing the browser tab does not stop BRAIN: it stays in the tray so notifications keep sounding. Click the tray icon → *Open BRAIN* to open another tab.
+* Right-click the icon: *Open BRAIN*, *Mute / unmute alerts*, *Start with Windows (yes / no)* and *Quit BRAIN*.
+* To close BRAIN completely, right-click the tray icon → *Quit BRAIN*, use Settings → *Close BRAIN completely*, or double-click `CERRAR_BRAIN.bat`.
+* If BRAIN is already running, opening it again reuses the same server and opens another tab instead of starting a second copy.
 
 ### Notification sounds
 
