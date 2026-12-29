@@ -2516,6 +2516,7 @@ async function cargarAjustes() {
 }
 
 let tuyaSondeo = null;
+let tuyaPollBusy = false;
 
 async function pintarEstadoTuya() {
   try {
@@ -2539,30 +2540,59 @@ async function pintarEstadoTuya() {
   } catch (e) { $("tuyaEstado").textContent = e.message; }
 }
 
-function pararSondeoTuya() { if (tuyaSondeo) { clearInterval(tuyaSondeo); tuyaSondeo = null; } }
+function pararSondeoTuya() {
+  if (tuyaSondeo) { clearTimeout(tuyaSondeo); tuyaSondeo = null; }
+}
+
+function programarSondeoTuya(delay) {
+  pararSondeoTuya();
+  tuyaSondeo = setTimeout(sondearTuya, delay || 3000);
+}
+
+async function sondearTuya() {
+  if (tuyaPollBusy) { programarSondeoTuya(1500); return; }
+  tuyaPollBusy = true;
+  try {
+    const p = await enviarJSON("/api/config/tuya/poll", {});
+    if (p.expired) {
+      pararSondeoTuya();
+      $("tuyaEstado").textContent = "El código ha caducado. Genera uno nuevo.";
+    } else if (p.done) {
+      pararSondeoTuya();
+      await pintarEstadoTuya();
+      if (p.device_error) {
+        $("tuyaEstado").textContent += " La cuenta se ha conectado, pero Tuya no ha permitido descargar la lista de dispositivos: " + p.device_error;
+        aviso("Cuenta conectada; no se pudo descargar la lista de dispositivos.", true);
+      } else {
+        aviso("Cuenta de Tuya/Smart Life conectada");
+      }
+      refrescarDispositivos();
+    } else {
+      $("tuyaEstado").textContent = p.busy
+        ? "Tuya está terminando de procesar la conexión…"
+        : "Esperando la confirmación en el móvil…" + (p.code ? " (" + p.code + ")" : "") + (p.message ? " " + p.message : "");
+      programarSondeoTuya(3000);
+    }
+  } catch (e) {
+    // A temporary network error must not silently cancel the login flow.
+    // The backend owns the QR expiry deadline and will report it explicitly.
+    $("tuyaEstado").textContent = "No se pudo consultar Tuya; volveré a intentarlo. " + e.message;
+    programarSondeoTuya(5000);
+  } finally {
+    tuyaPollBusy = false;
+  }
+}
 
 $("tuyaGenerarQR").onclick = async () => {
   const b = $("tuyaGenerarQR"); b.disabled = true;
+  pararSondeoTuya();
+  tuyaPollBusy = false;
   try {
     const r = await enviarJSON("/api/config/tuya/qr", { user_code: $("tuyaUserCode").value });
     $("tuyaQRImagen").innerHTML = r.qr_svg;
     $("tuyaQR").style.display = "";
-    $("tuyaEstado").textContent = "Escanea el código con la app y confirma en el móvil…";
-    pararSondeoTuya();
-    tuyaSondeo = setInterval(async () => {
-      try {
-        const p = await enviarJSON("/api/config/tuya/poll", {});
-        if (p.expired) {
-          pararSondeoTuya();
-          $("tuyaEstado").textContent = "El código ha caducado. Genera uno nuevo.";
-        } else if (p.done) {
-          pararSondeoTuya();
-          aviso("Cuenta de Tuya/Smart Life conectada");
-          await pintarEstadoTuya();
-          refrescarDispositivos();
-        }
-      } catch (e) { pararSondeoTuya(); $("tuyaEstado").textContent = e.message; }
-    }, 3000);
+    $("tuyaEstado").textContent = "Escanea el código con la app Tuya Smart o Smart Life y confirma en el móvil…";
+    programarSondeoTuya(1500);
   } catch (e) { aviso(e.message, true); }
   b.disabled = false;
 };
