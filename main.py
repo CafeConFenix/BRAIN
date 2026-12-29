@@ -230,10 +230,9 @@ def main(arguments=None):
 
         running = instance.port_running()
         if running:
-            if not options.background and not options.no_browser and not instance.ask_show(running):
-                webbrowser.open(f"http://127.0.0.1:{running}", new=2)
-            elif options.desktop and not options.background and not options.no_browser:
-                instance.ask_show(running)
+            if not options.background and not options.no_browser:
+                if not instance.ask_show(running):
+                    webbrowser.open(f"http://127.0.0.1:{running}", new=2)
             return 0
 
     from brain.cli import console_chat, configure_smart_home, configure_energy, diagnose, upgrade_model, prepare_ai
