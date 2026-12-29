@@ -174,7 +174,7 @@ class TestQueries(CaseSmartHome):
 
         r = self.execute("turn_on", device="kitchen light")
 
-        self.assertIn("Wizard: Home Assistant and energy", r["error"])
+        self.assertIn("link your Tuya/Smart Life account", r["error"])
 
 
 class TestWithAI(CaseSmartHome):

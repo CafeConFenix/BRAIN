@@ -24,7 +24,7 @@ Si tu inversor (Huawei, Fronius, SolarEdge, Growatt, Solax, GoodWe, Victron, SMA
 * En la web, el panel **Energía ahora** muestra cada 5 segundos la producción de las placas, el consumo de la casa, si estás comprando o vendiendo a la red y la batería.
 * Puedes preguntar: «¿Cuánto estoy consumiendo?» · «¿Cuánto producen las placas ahora?».
 
-BRAIN busca los sensores él solo. Para elegirlos a mano o corregirlos, haz doble clic en **`CONFIGURAR_ENERGIA.bat`**. Si tu instalación no tiene sensor de consumo, BRAIN lo calcula (producción + lo que compras a la red).
+BRAIN busca los sensores él solo. Para elegirlos a mano o corregirlos, abre **Ajustes → Casa y energía**. Si tu instalación no tiene sensor de consumo, BRAIN lo calcula (producción + lo que compras a la red).
 
 Si tu inversor todavía no aparece en Home Assistant, añádelo en *Ajustes → Dispositivos y servicios* (casi todas las marcas tienen integración oficial).
 
@@ -49,8 +49,7 @@ Después, en Home Assistant, añade tus aparatos desde *Ajustes → Dispositivos
 ## Paso 2: conectar BRAIN (una sola vez)
 
 1. En Home Assistant: haz clic en tu nombre (abajo a la izquierda) → pestaña **Seguridad** → al final, **Tokens de acceso de larga duración** → **Crear token**. Llámalo `BRAIN`, **copia el texto largo** que aparece (solo se muestra una vez).
-2. En BRAIN, haz doble clic en **`CONFIGURAR_DOMOTICA.bat`**.
-3. Pulsa Enter si BRAIN encuentra solo Home Assistant, o escribe su dirección (por ejemplo `192.168.1.50:8123`). Pega el token (no se verá al pegarlo) y pulsa Enter.
+2. En BRAIN, abre **Ajustes → Casa y energía**. Home Assistant es opcional: si usas enchufes o bombillas Tuya/Smart Life, vincula esa cuenta en el apartado Tuya; no necesitas un servidor ni un token de Home Assistant para esos dispositivos.
 4. Si todo va bien verás cuántas luces, persianas, etc. ha encontrado.
 
 El token se guarda en `datos\domotica\home_assistant.json`, solo en tu PC. No lo compartas ni subas esa carpeta a internet.
@@ -60,7 +59,7 @@ El token se guarda en `datos\domotica\home_assistant.json`, solo en tu PC. No lo
 | Síntoma | Solución |
 | --- | --- |
 | «No puedo conectar con Home Assistant» | Comprueba que está encendido y que este PC está en la misma red/wifi. Prueba a abrir su dirección en el navegador. |
-| «Ha rechazado la llave de acceso» | Crea un token nuevo y vuelve a ejecutar `CONFIGURAR_DOMOTICA.bat`. |
+| «Ha rechazado la llave de acceso» | Crea un token nuevo y sustitúyelo en **Ajustes → Casa y energía**. |
 | «No encuentro ningún aparato que encaje» | Revisa el nombre en Home Assistant. BRAIN te dirá qué aparatos ve. |
 | BRAIN no entiende de qué habitación hablas | Asigna el aparato a un Área en Home Assistant. |
 | Los aparatos nuevos no aparecen | BRAIN refresca la lista cada minuto; espera un poco o repite la orden. |

@@ -80,7 +80,7 @@ Si nada de esto funciona, copia el texto de la ventana negra (o el de `DIAGNOSTI
 
 ## 5. Controlar las luces y la casa
 
-Mira la guía [`SMART_HOME_GUIDE.md`](SMART_HOME_GUIDE.md): necesitas Home Assistant y ejecutar `CONFIGURAR_DOMOTICA.bat` una vez.
+Mira la guía [`SMART_HOME_GUIDE.md`](SMART_HOME_GUIDE.md). Home Assistant es opcional si usas Tuya/Smart Life directamente; vincula la cuenta Tuya desde **Ajustes → Casa y energía**.
 
 ## 6. Cambiar de modelo (opcional)
 

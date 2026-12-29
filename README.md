@@ -106,7 +106,7 @@ BRAIN runs locally in your regular browser tab, with a Windows tray icon, native
 
 **First thing to try (no Home Assistant, no microphone needed):** install, open BRAIN and say
 *"Add 6 eggs and 2 litres of milk to the pantry"* → *"What can I cook with what I have?"* → *"Remind me in 20 minutes to take the chicken out"*.
-Then connect Home Assistant (`CONFIGURAR_DOMOTICA.bat`) or the microphone when you want them.
+When you want smart-home control, link Tuya/Smart Life directly in Settings (Home Assistant is optional). The microphone can also be enabled later.
 
 Hardware: any PC that can run a 4B model works (8 GB RAM); a 12 GB+ NVIDIA GPU unlocks the 12B–27B models.
 
@@ -133,8 +133,7 @@ Prefer a wizard installer? Double-click **`CREAR_SETUP.bat`** once: it builds a 
 | `INICIAR_CONSOLA.bat` | Chat in a terminal window |
 | `CERRAR_BRAIN.bat` | Fully quits BRAIN (also: tray icon → *Quit*, or Settings → *Close BRAIN*) |
 | `MEJORAR_IA.bat` | Re-measures your PC and picks a better model |
-| `CONFIGURAR_DOMOTICA.bat` | Connects Home Assistant ([guide](SMART_HOME_GUIDE.md)) |
-| `CONFIGURAR_ENERGIA.bat` | Picks the inverter sensors for live energy |
+Home Assistant, Tuya/Smart Life and energy are configured from **Settings → Home and energy**; no separate `.bat` is needed.
 | `DIAGNOSTICO.bat` | Shows what is installed and what is failing |
 
 ---

@@ -115,6 +115,7 @@ class SmartHome(ModuleBase):
         self._areas = None
         self._areas_time = 0.0
         self._tuya_status = {}
+        self._tuya_signature = None
 
     # ------------------------------------------------------------------
     # Connection
@@ -184,8 +185,13 @@ class SmartHome(ModuleBase):
 
         catalog = []
 
-        if not (tuya_local.available() and tuya_local.linked()):
+        if not tuya_local.linked():
             return catalog
+
+        if not tuya_local.available():
+            raise TuyaLocalError(
+                t("Tuya/Smart Life is linked, but local support is not installed. Run the BRAIN installer again to install tinytuya.")
+            )
 
         devices = tuya_local.read_devices()
 
@@ -356,6 +362,22 @@ class SmartHome(ModuleBase):
 
         now = time.time()
 
+        # Linking Tuya or finishing its background device sync must invalidate
+        # a catalog built before the account/devices existed. The cache used
+        # to key only on the Home Assistant URL/token, so a newly linked Tuya
+        # account could remain invisible until the generic cache expired.
+        tuya_signature = (
+            tuya_local.linked(),
+            tuple(
+                (str(device.get("id", "")), str(device.get("local_key", "")), str(device.get("ip", "")), str(device.get("category", "")))
+                for device in tuya_local.read_devices()
+            ),
+        )
+        if tuya_signature != self._tuya_signature:
+            self._tuya_signature = tuya_signature
+            self.forget_catalog()
+            self._tuya_status.clear()
+
         client = self.ha  # if the configuration changed, this empties the catalog
 
         if self._catalog is not None and now - self._catalog_hour < ttl:
@@ -523,7 +545,7 @@ class SmartHome(ModuleBase):
         """
 
         if not self.connected():
-            return [], {"error": t("The smart home is not connected yet. Open Settings and use \"Wizard: Home Assistant and energy\" to connect BRAIN to Home Assistant.")}
+            return [], {"error": t("Connect Home Assistant or link your Tuya/Smart Life account in Settings to use smart-home devices.")}
 
         try:
             devices, plural = self.search(text, domains)

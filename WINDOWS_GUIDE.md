@@ -80,7 +80,7 @@ If none of this works, copy the text from the black window (or from `DIAGNOSTICO
 
 ## 5. Controlling the lights and the home
 
-See the guide [`SMART_HOME_GUIDE.md`](SMART_HOME_GUIDE.md): you need Home Assistant and to run `CONFIGURAR_DOMOTICA.bat` once.
+See [`SMART_HOME_GUIDE.md`](SMART_HOME_GUIDE.md). Home Assistant is optional when using Tuya/Smart Life directly; link the Tuya account in **Settings → Home and energy**.
 
 ## 6. Changing the model (optional)
 
