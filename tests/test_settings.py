@@ -273,6 +273,12 @@ class TestTuyaConfig(CaseWeb):
         self.assertIn("setTimeout(sondearTuya", html)
         self.assertNotIn("setInterval(async () =>", html)
 
+    def test_parallel_qr_poll_is_reported_as_busy(self):
+        import brain.web.config as c
+
+        with c._tuya_poll_lock:
+            self.assertEqual(c.tuya_poll(), {"done": False, "busy": True})
+
     def test_poll_without_a_pending_qr_fails(self):
         self.assertEqual(self.ask("POST", "/api/config/tuya/poll", {})[0], 400)
 
