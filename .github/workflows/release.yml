@@ -1,16 +1,20 @@
 name: Build and publish BRAIN release
 
 on:
+  push:
+    branches:
+      - main
   workflow_dispatch:
     inputs:
       version:
         description: "Release version (must match brain/core/config.py)"
         required: true
-        default: "2.2.0"
+        default: "2.8.8"
         type: string
 
 jobs:
   test:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release]')
     name: Windows tests
     runs-on: windows-latest
     permissions:
@@ -26,6 +30,7 @@ jobs:
         run: python -m unittest discover -s tests -t .
 
   build-and-release:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release]')
     name: Build installer and publish GitHub Release
     needs: test
     runs-on: windows-latest
@@ -35,15 +40,20 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
       - name: Validate requested version
+        id: version
         shell: pwsh
         env:
           RELEASE_VERSION: ${{ inputs.version }}
         run: |
           $config = Get-Content "brain\core\config.py" -Raw
           if ($config -notmatch 'VERSION\s*=\s*"([^"]+)"') { throw "Could not read BRAIN version." }
-          if ($Matches[1] -ne $env:RELEASE_VERSION) {
-            throw "Requested version $env:RELEASE_VERSION does not match source version $($Matches[1])."
+          $sourceVersion = $Matches[1]
+          $releaseVersion = $env:RELEASE_VERSION
+          if ([string]::IsNullOrWhiteSpace($releaseVersion)) { $releaseVersion = $sourceVersion }
+          if ($sourceVersion -ne $releaseVersion) {
+            throw "Requested version $releaseVersion does not match source version $sourceVersion."
           }
+          "version=$releaseVersion" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
       - name: Build Windows installer
         shell: pwsh
         run: .\instalador\crear_setup.ps1
@@ -63,13 +73,13 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ inputs.version }}
+          tag_name: v${{ steps.version.outputs.version }}
           target_commitish: ${{ github.sha }}
-          name: BRAIN v${{ inputs.version }}
-          body_path: .github/releases/v${{ inputs.version }}.md
+          name: BRAIN v${{ steps.version.outputs.version }}
+          body_path: .github/releases/v${{ steps.version.outputs.version }}.md
           draft: false
           prerelease: false
           make_latest: true
           files: |
-            instalbrain (${{ inputs.version }}).exe
+            instalbrain (${{ steps.version.outputs.version }}).exe
             SHA256SUMS.txt
