@@ -519,7 +519,7 @@ try {
         foreach ($path in @($desktop, $menu)) {
             $shortcut = $shell.CreateShortcut($path)
             $shortcut.TargetPath = $pythonw
-            $shortcut.Arguments = '"' + (Join-Path $project "main.py") + '" --desktop'
+            $shortcut.Arguments = '"' + (Join-Path $project "main.py") + '" --web'
             $shortcut.WorkingDirectory = $project
             $shortcut.IconLocation = $icon
             $shortcut.Description = "Open BRAIN"
@@ -550,7 +550,7 @@ try {
 
     if ($open -match "^[sSyY]") {
         if ($launcher) {
-            Start-Process -FilePath $launcher -ArgumentList ('"' + (Join-Path $project "main.py") + '" --desktop') -WorkingDirectory $project
+            Start-Process -FilePath $launcher -ArgumentList ('"' + (Join-Path $project "main.py") + '" --web') -WorkingDirectory $project
         } else {
             Start-Process -FilePath (Join-Path $project "INICIAR.bat") -WorkingDirectory $project
         }
