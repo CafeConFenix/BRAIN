@@ -1,4 +1,4 @@
-"""BRAIN as a program: server, its own window, a tray icon and background notices."""
+"""BRAIN as a program: local server, browser tab, tray icon and background notices."""
 
 import signal
 import threading
@@ -21,19 +21,24 @@ def execute(brain, port: int, background: bool = False) -> int:
     running = instance.port_running()
 
     if running:
-        # A BRAIN is already open: just ask it to show its window.
-        if not background:
-            instance.ask_show(running)
+        # Reuse the existing server. A desktop-mode instance handles the
+        # request by opening a browser tab; a browser-only instance has no
+        # tray action, so open its existing URL directly.
+        if not background and not instance.ask_show(running):
+            webbrowser.open(f"http://127.0.0.1:{running}", new=2)
 
         return 0
 
-    state = {"window": None, "with_tray": False}
+    state = {"window": None, "with_tray": False, "quitting": False}
     quit_app = threading.Event()
     lock = threading.Lock()
 
     def on_closing() -> bool:
-        # Returning False keeps BRAIN running with the window just hidden
-        # (reopened from the tray icon); True lets it really close.
+        # An explicit Quit must close even the hidden background WebView.
+        if state["quitting"]:
+            return True
+
+        # Returning False keeps BRAIN running with the window just hidden.
         has_icon = state["with_tray"] and tray.active()
 
         if has_icon and preferences.read()["background"]:
@@ -47,11 +52,17 @@ def execute(brain, port: int, background: bool = False) -> int:
         quit_app.set()
 
     def show() -> None:
+        # BRAIN's main interface belongs in the user's regular browser, not
+        # in a second, tab-less WebView window. The tray app/server remains
+        # alive when the tab is closed and can open a fresh tab on demand.
         with lock:
-            state["window"] = window.open_window(url, on_closing=on_closing, on_closed=on_closed)
+            webbrowser.open(url, new=2)
 
-            if state["window"] is None:
-                webbrowser.open(url)
+    def quit_app_now() -> None:
+        state["quitting"] = True
+        quit_app.set()
+        if state["window"] is not None:
+            window.close(state["window"])
 
     def mute() -> None:
         notices = brain.modules.get("notices")
@@ -86,7 +97,7 @@ def execute(brain, port: int, background: bool = False) -> int:
             "mute": mute,
             "autostart": toggle_autostart,
             "background": toggle_background,
-            "quit": lambda: (quit_app.set(), window.close(state["window"])),
+            "quit": quit_app_now,
         },
         settings=settings,
     )
@@ -106,7 +117,7 @@ def execute(brain, port: int, background: bool = False) -> int:
 
         if sig is not None:
             try:
-                signal.signal(sig, lambda *_: (quit_app.set(), window.close(state["window"])))
+                signal.signal(sig, lambda *_: quit_app_now())
             except (ValueError, OSError):
                 pass  # only works from the main thread
 
@@ -133,7 +144,8 @@ def execute(brain, port: int, background: bool = False) -> int:
     finally:
         # First the icon (hidden gracefully), then the window, then the server.
         tray.stop()
-        window.close(state["window"])
+        if state["window"] is not None:
+            window.close(state["window"])
         server.shutdown()
         server.server_close()
         instance.forget()

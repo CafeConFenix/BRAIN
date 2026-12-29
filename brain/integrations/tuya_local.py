@@ -103,8 +103,9 @@ _SCAN_LOCK = threading.Lock()
 # default listening window is 18 seconds), but a network with no
 # responding devices, a firewall silently dropping the broadcast, or some
 # other OS-level quirk should never be able to hang the whole page forever.
-_SCAN_TIMEOUT = 20
-_SCAN_LOCK_TIMEOUT = 25
+# TinyTuya's normal UDP listening window is about 18 seconds.
+_SCAN_TIMEOUT = 8
+_SCAN_LOCK_TIMEOUT = 12
 
 
 def _scan_with_timeout(call):
@@ -365,7 +366,16 @@ def poll_qr(token, user_code):
     result = _http_json("GET", url)
 
     if not result.get("success"):
-        return {"done": False}
+        # Keep the original response details. Some Tuya errors are reported
+        # through this same response shape as a QR that is simply not
+        # confirmed yet; showing the code/message makes that distinction
+        # diagnosable without silently swallowing Tuya's answer.
+        pending = {"done": False}
+        if result.get("code") is not None:
+            pending["code"] = result["code"]
+        if result.get("msg"):
+            pending["message"] = result["msg"]
+        return pending
 
     info = dict(result.get("result") or {})
     info["t"] = result.get("t")
@@ -373,12 +383,8 @@ def poll_qr(token, user_code):
     return {"done": True, "info": info}
 
 
-def link_account(user_code, token, info):
-    """
-    Save the linked account and fetch its device list for the first time.
-
-    `info` is the dict `poll_qr` returned once login succeeded.
-    """
+def save_linked_account(user_code, info):
+    """Persist credentials as soon as Tuya confirms the QR login."""
 
     account = {
         "user_code": user_code,
@@ -396,11 +402,34 @@ def link_account(user_code, token, info):
         raise TuyaLocalError("Tuya did not return an access token.")
 
     save_account(account)
-    devices = fetch_devices(CloudSession(account, on_refresh=lambda a=account: save_account(a)))
+    return account
+
+
+def fetch_linked_devices(account=None):
+    """Fetch device metadata after login; callers may run this in a worker."""
+
+    account = account or read_account()
+
+    if not account:
+        raise TuyaLocalError("The Tuya account is not linked.")
+
+    return fetch_devices(CloudSession(account, on_refresh=lambda a=account: save_account(a)))
+
+
+def link_account(user_code, token, info):
+    """
+    Save the linked account and fetch its device list for the first time.
+
+    Kept as a synchronous convenience for callers and tests. The web
+    configuration flow uses save_linked_account() first and fetches devices
+    in the background so a slow device list cannot hold the QR confirmation
+    request open.
+    """
+
+    account = save_linked_account(user_code, info)
+    devices = fetch_linked_devices(account)
     save_devices(devices)
-
     return account, devices
-
 
 # ----------------------------------------------------------------------
 # Step 1b: signed calls to the device-sharing API, to list devices
@@ -622,17 +651,24 @@ def locate(device):
     return device.get("ip") or None, None
 
 
-def locate_all(device_ids):
+def locate_all(devices):
     """
-    Current (ip, version) of several linked devices, from a single UDP
-    scan - see locate()'s docstring for why this matters instead of
-    calling locate() once per device.
+    Locate several linked devices in one TinyTuya UDP scan.
 
-    Returns {device_id: (ip, version)}; a device_id that is not in the
-    result simply was not heard from during the scan.
+    devices may contain saved Tuya device records or bare IDs. The saved
+    records are used by the caller as a direct-IP fallback when a device
+    does not broadcast; that fallback tries BRAIN's supported protocol
+    versions without starting another network-wide scan.
+
+    Returns {device_id: (ip, version)}. Missing devices are deliberately
+    omitted so callers can use their saved IP or fail quickly.
     """
-
-    ids = tuple(dict.fromkeys(device_ids))  # de-duplicated, order kept
+    records = list(devices)
+    ids = tuple(dict.fromkeys(
+        str(item.get("id", "")).strip() if isinstance(item, dict) else str(item).strip()
+        for item in records
+    ))
+    ids = tuple(device_id for device_id in ids if device_id)
 
     if not ids:
         return {}
@@ -641,7 +677,7 @@ def locate_all(device_ids):
 
     try:
         found = _scan_with_timeout(
-            lambda: scanner.devices(verbose=False, poll=False, forcescan=False, byID=True, wantids=ids)
+            lambda: scanner.devices(verbose=False, scantime=5, poll=False, forcescan=False, byID=True, wantids=ids)
         )
     except TuyaLocalError:
         raise

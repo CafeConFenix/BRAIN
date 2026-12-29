@@ -26,7 +26,7 @@ def read_arguments(arguments=None):
         "--desktop",
         "--escritorio",
         action="store_true",
-        help="open BRAIN as a program with its own window and a tray icon",
+        help="open BRAIN in your browser with a tray icon",
     )
 
     mode.add_argument(
@@ -40,7 +40,7 @@ def read_arguments(arguments=None):
         "--close",
         "--cerrar",
         action="store_true",
-        help="close BRAIN completely (window, tray icon and program) and exit",
+        help="close BRAIN completely (server and tray icon) and exit",
     )
 
     mode.add_argument(
@@ -75,7 +75,7 @@ def read_arguments(arguments=None):
         "--background",
         "--segundo-plano",
         action="store_true",
-        help="with --desktop: start with only the tray icon, without opening the window",
+        help="with --desktop: start with only the tray icon, without opening a browser tab",
     )
 
     parser.add_argument(
@@ -210,6 +210,30 @@ def main(arguments=None):
 
         if code is not None:
             return code
+
+    # Reuse an existing local server before constructing another Brain
+    # instance or starting a second scheduler. This covers both the tray
+    # launcher and the browser-only launcher.
+    web_mode = not any((
+        options.desktop,
+        options.console,
+        options.close,
+        options.diagnose,
+        options.upgrade_model,
+        options.configure_smart_home,
+        options.configure_energy,
+    ))
+    if web_mode or options.desktop:
+        import webbrowser
+
+        from brain.desktop import instance
+
+        running = instance.port_running()
+        if running:
+            if not options.background and not options.no_browser:
+                if not instance.ask_show(running):
+                    webbrowser.open(f"http://127.0.0.1:{running}", new=2)
+            return 0
 
     from brain.cli import console_chat, configure_smart_home, configure_energy, diagnose, upgrade_model, prepare_ai
     from brain.core import Brain

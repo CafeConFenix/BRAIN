@@ -22,7 +22,7 @@
 
 ## 🖥️ See it running
 
-BRAIN is a real desktop app: its own window, a tray icon, notifications with your own sounds, and a local web UI. Light and dark themes, responsive down to mobile. Phone access is disabled in this version.
+BRAIN runs locally in your regular browser tab, with a Windows tray icon, native notifications with your own sounds, and a private web UI. Light and dark themes, responsive down to mobile. Phone access is disabled in this version.
 
 <table>
   <tr>
@@ -49,7 +49,7 @@ BRAIN is a real desktop app: its own window, a tray icon, notifications with you
 
 ### 🪶 Ultralight core — practically zero pip dependencies
 - Pure Python 3.9+ standard library: `http.server`, `sqlite3`, `threading`, `zipfile`. Nothing to `pip install` for the core.
-- The one exception is the desktop window itself: [`pywebview`](https://pywebview.flowrl.com/), so BRAIN shows up in its own native window instead of launching Edge or Chrome. `INSTALAR.bat` installs it automatically; if it's ever missing, BRAIN still works, it just opens your default browser instead.
+- The optional Windows tray/background host uses [`pywebview`](https://pywebview.flowrl.com/); the main interface itself always opens in your regular browser tab. `INSTALAR.bat` installs the optional package automatically.
 - Modular by design: drop a file in `brain/modules/` or `brain/tools/builtin/` and it is discovered automatically.
 - Data stays on your disk: SQLite for time series, plain JSON you can open in Notepad for everything else. Atomic writes, daily ZIP backups (last 5 kept), one-sentence restore.
 
@@ -77,8 +77,8 @@ BRAIN is a real desktop app: its own window, a tray icon, notifications with you
 - Paste a messy list (`Milk, 2 units` / `2 x eggs`) and it is parsed into your pantry, fridge or freezer.
 - *"We ran out of rice"* → it lands on the shopping list. Recipes consider your pantry **plus** household basics (oil, salt, flour, water…); missing ingredients go to the shopping list in one step.
 
-### 🔔 Real desktop app
-- Own native window (via `pywebview` — no Edge, no Chrome, no browser profile or tabs), tray icon, starts with Windows, single instance.
+### 🔔 Browser-first app with Windows tray
+- Opens in your regular browser tab; the Windows tray icon keeps BRAIN and its notifications running in the background. Single-instance handling avoids duplicate servers.
 - Native Windows toasts with **your own sounds** (`.wav`, `.mp3`, `.ogg`, uploaded from Settings), per-type sounds and a do-not-disturb window.
 - Daily summary, reminders, calendar alerts and automation alerts that keep sounding when the window is closed.
 
@@ -102,7 +102,7 @@ BRAIN is a real desktop app: its own window, a tray icon, notifications with you
 | **Smart home, solar energy and sensor alerts via Home Assistant** | 🔌 [Home Assistant](https://www.home-assistant.io) (URL + long-lived token) | ❌ |
 | **Tuya/Smart Life plugs and bulbs, directly, without Home Assistant** | 🔌 `tinytuya` + `pyqrcode` (installed from `requirements.txt`) + your Tuya/Smart Life app account | ❌ |
 | **Microphone (speech to text)** | 🔌 [`faster-whisper`](https://github.com/SYSTRAN/faster-whisper) (+ `numpy`), installed on demand from the UI; local, model downloaded once | ❌ |
-| Own native app window | 🔌 `pywebview` (installed automatically by `INSTALAR.bat`); falls back to your default browser if missing | ❌ |
+| Browser tab + Windows tray | 🌐 Default browser for the interface; optional `pywebview` for the hidden background host | ❌ |
 
 **First thing to try (no Home Assistant, no microphone needed):** install, open BRAIN and say
 *"Add 6 eggs and 2 litres of milk to the pantry"* → *"What can I cook with what I have?"* → *"Remind me in 20 minutes to take the chicken out"*.
@@ -128,8 +128,8 @@ Prefer a wizard installer? Double-click **`CREAR_SETUP.bat`** once: it builds a 
 | --- | --- |
 | `INSTALAR.bat` | One-time setup: Python, AI engine (Ollama if present, bundled otherwise), model, shortcuts, autostart |
 | `CREAR_SETUP.bat` | Builds a shareable `instalbrain (version).exe` wizard |
-| `INICIAR.bat` | Starts BRAIN as a desktop app (own window + tray icon) |
-| `INICIAR_NAVEGADOR.bat` | Starts BRAIN in your browser instead |
+| `INICIAR.bat` | Starts BRAIN and opens its interface in a browser tab (with tray icon) |
+| `INICIAR_NAVEGADOR.bat` | Opens the existing BRAIN tab, or starts browser-only mode |
 | `INICIAR_CONSOLA.bat` | Chat in a terminal window |
 | `CERRAR_BRAIN.bat` | Fully quits BRAIN (also: tray icon → *Quit*, or Settings → *Close BRAIN*) |
 | `MEJORAR_IA.bat` | Re-measures your PC and picks a better model |
@@ -263,7 +263,7 @@ All optional, via environment variables:
 
 - BRAIN and its AI run locally, with no telemetry. If you connect Home Assistant, device status and commands go through it; model inference and other BRAIN data remain on your PC.
 - BRAIN never operates locks, garage doors or alarms, whatever the model says.
-- **Tested vs. unverified:** the latest CI run executed 523 tests: 511 passed and 12 were skipped. CI passed on Ubuntu and Windows. This automated coverage is not a substitute for a real Windows installer and desktop smoke test. The Windows-only shell pieces — tray icon, toast notifications, the native `pywebview` window, the installer `.exe` build and Whisper on real audio — were written to documented behaviour (Microsoft's for the Windows-only pieces, `pywebview`'s own for the window itself) but could not be exercised on a real Windows machine in CI. The `pywebview` window in particular needs real-world testing on Windows; if it fails to open for any reason, BRAIN falls back to your default browser automatically. The new direct Tuya/Smart Life link (v2.8.0) likewise could not be exercised against a real Tuya account or device — see the v2.8.0 changelog entry's "Known limitations". Bug reports from Windows users are very welcome.
+- **Tested vs. unverified:** the latest CI run executed 523 tests: 511 passed and 12 were skipped. CI passed on Ubuntu and Windows. This automated coverage is not a substitute for a real Windows installer and desktop smoke test. The Windows-only shell pieces — tray icon, toast notifications, the hidden `pywebview` background host, the installer `.exe` build and Whisper on real audio — were written to documented behaviour but could not be exercised on a real Windows machine in CI. The main interface opens in the default browser tab. The new direct Tuya/Smart Life link (v2.8.0) likewise could not be exercised against a real Tuya account or device — see the v2.8.0 changelog entry's "Known limitations". Bug reports from Windows users are very welcome.
 
 ---
 

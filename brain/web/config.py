@@ -8,6 +8,7 @@ is never sent back to the web page.
 """
 
 import json
+import threading
 import time
 from pathlib import Path
 
@@ -69,6 +70,10 @@ DOMAIN_NAMES = (
     ("media_player", "players"),
 )
 
+_tuya_sync_lock = threading.Lock()
+_tuya_sync_generation = 0
+_tuya_device_sync = {"running": False, "error": "", "devices": 0}
+
 
 def _file() -> Path:
     return Path(Config.DATA) / "assistant.json"
@@ -95,6 +100,8 @@ def config_state() -> dict:
     connected = bool(url and token)
     energy = read_energy_sensors()
     tuya_connected = tuya_local.linked()
+    with _tuya_sync_lock:
+        tuya_sync = dict(_tuya_device_sync)
 
     return {
         "ha": {"configured": connected, "url": url, "token_saved": bool(token)},
@@ -103,6 +110,8 @@ def config_state() -> dict:
             "configured": tuya_connected,
             "username": tuya_local.read_account().get("username", "") if tuya_connected else "",
             "devices": len(tuya_local.read_devices()) if tuya_connected else 0,
+            "syncing": bool(tuya_sync["running"]),
+            "sync_error": tuya_sync["error"],
         },
         "energy": {"configured": any(energy.get(role) for role in ROLES), "sensors": saved_sensors()},
         "assistant_seen": assistant_seen(),
@@ -119,6 +128,7 @@ def find_ha() -> dict:
 # restart (the user would have to restart the link anyway), and it is
 # only ever needed between "generate QR" and "poll" on the same machine.
 _pending_qr = {}
+_tuya_poll_lock = threading.Lock()
 
 
 def tuya_qr(data) -> dict:
@@ -127,38 +137,105 @@ def tuya_qr(data) -> dict:
     if not tuya_local.available():
         raise ValueError(t("This BRAIN installation does not have the Tuya/Smart Life feature installed."))
 
-    result = tuya_local.request_qr(data.get("user_code"))
-    _pending_qr["token"] = result["token"]
-    _pending_qr["user_code"] = result["user_code"]
-    _pending_qr["started"] = time.time()
+    if not _tuya_poll_lock.acquire(blocking=False):
+        raise ValueError(t("Tuya is finishing the previous login attempt. Wait a moment and try again."))
 
-    return {"qr_svg": result["qr_svg"]}
+    try:
+        result = tuya_local.request_qr(data.get("user_code"))
+        _pending_qr["token"] = result["token"]
+        _pending_qr["user_code"] = result["user_code"]
+        _pending_qr["started"] = time.time()
+        return {"qr_svg": result["qr_svg"]}
+    finally:
+        _tuya_poll_lock.release()
+
+
+def _fetch_tuya_devices(account, generation):
+    """Fetch Tuya devices off the QR HTTP request, then publish the result."""
+
+    try:
+        devices = tuya_local.fetch_linked_devices(account)
+        with _tuya_sync_lock:
+            if generation != _tuya_sync_generation or not tuya_local.linked():
+                return
+            tuya_local.save_devices(devices)
+            _tuya_device_sync.update(running=False, error="", devices=len(devices))
+    except Exception as error:
+        with _tuya_sync_lock:
+            if generation != _tuya_sync_generation:
+                return
+            _tuya_device_sync.update(running=False, error=str(error), devices=len(tuya_local.read_devices()))
+
+
+def _start_tuya_device_sync(account):
+    global _tuya_sync_generation
+
+    with _tuya_sync_lock:
+        _tuya_sync_generation += 1
+        generation = _tuya_sync_generation
+        _tuya_device_sync.update(running=True, error="", devices=len(tuya_local.read_devices()))
+
+    threading.Thread(
+        target=_fetch_tuya_devices,
+        args=(account, generation),
+        name="brain-tuya-device-sync",
+        daemon=True,
+    ).start()
 
 
 def tuya_poll() -> dict:
-    """Check whether the user has scanned and confirmed the pending QR code."""
+    """Check QR login without overlapping polls or blocking on device retrieval."""
 
-    if not _pending_qr:
-        raise ValueError(t("Generate a QR code first."))
+    # The browser polls every few seconds and each HTTP request has its own
+    # server thread. A slow Tuya response must never let a second request
+    # consume the same QR token concurrently.
+    if not _tuya_poll_lock.acquire(blocking=False):
+        return {"done": False, "busy": True}
 
-    if time.time() - _pending_qr.get("started", 0) > tuya_local.QR_TIMEOUT_SECONDS:
+    try:
+        if not _pending_qr:
+            raise ValueError(t("Generate a QR code first."))
+
+        if time.time() - _pending_qr.get("started", 0) > tuya_local.QR_TIMEOUT_SECONDS:
+            _pending_qr.clear()
+            return {"expired": True}
+
+        result = tuya_local.poll_qr(_pending_qr["token"], _pending_qr["user_code"])
+
+        if not result["done"]:
+            return {
+                "done": False,
+                "code": result.get("code"),
+                "message": result.get("message", ""),
+            }
+
+        user_code = _pending_qr["user_code"]
+        account = tuya_local.save_linked_account(user_code, result["info"])
         _pending_qr.clear()
-        return {"expired": True}
 
-    result = tuya_local.poll_qr(_pending_qr["token"], _pending_qr["user_code"])
-
-    if not result["done"]:
-        return {"done": False}
-
-    account, devices = tuya_local.link_account(_pending_qr["user_code"], _pending_qr["token"], result["info"])
-    _pending_qr.clear()
-
-    return {"done": True, "username": account.get("username", ""), "devices": len(devices)}
+        # QR confirmation is complete as soon as the account credentials are
+        # safely saved. Fetching homes and per-device metadata can take much
+        # longer, so do it in a worker and let the browser show progress.
+        _start_tuya_device_sync(account)
+        return {
+            "done": True,
+            "username": account.get("username", ""),
+            "devices": len(tuya_local.read_devices()),
+            "discovering": True,
+        }
+    finally:
+        _tuya_poll_lock.release()
 
 
 def tuya_unlink() -> dict:
-    tuya_local.unlink()
-    _pending_qr.clear()
+    global _tuya_sync_generation
+
+    with _tuya_poll_lock:
+        with _tuya_sync_lock:
+            _tuya_sync_generation += 1
+            _tuya_device_sync.update(running=False, error="", devices=0)
+        tuya_local.unlink()
+        _pending_qr.clear()
 
     return {"ok": True}
 

@@ -243,6 +243,12 @@ class TestPackage(unittest.TestCase):
 
         self.assertTrue((ROOT / "brain" / "desktop" / "brain.ico").exists())
 
+    def test_default_launcher_opens_a_browser_tab(self):
+        launcher = (ROOT / "INICIAR.bat").read_text(encoding="utf-8")
+        self.assertIn("main.py --desktop", launcher)
+        app = (ROOT / "brain" / "desktop" / "app.py").read_text(encoding="utf-8")
+        self.assertIn("webbrowser.open(url, new=2)", app)
+
     def test_scripts_de_windows(self):
         for path in ("instalador/crear_setup.ps1", "instalador/preparar_ollama.ps1", "scripts/instalar.ps1", "CREAR_SETUP.bat", "CONFIGURAR_ACCESO.bat", "INICIAR.bat", "INICIAR_NAVEGADOR.bat", "CERRAR_BRAIN.bat"):
             data = (ROOT / path).read_bytes()
@@ -416,89 +422,51 @@ class TestShutdownClean(CaseBrain):
         self.assertTrue(exited.is_set())
         self.assertFalse((Path(Config.DATA) / "brain.instance").exists())
 
-    # ---- el bucle principal del programa de escritorio ----
+    # ---- BRAIN opens in the browser and remains available from the tray ----
 
-    def run_app(self, saved_background, window_closes):
-        """
-        Simulates a run of the desktop app with pywebview mocked out: the
-        window is a bare object, `open_window` captures the on_closing/
-        on_closed callbacks app.py registers, and `start` blocks (like the
-        real pywebview event loop would) until `close` is called - either
-        because the simulated close was allowed through, or because the
-        test falls back to the tray's "quit" action.
-        """
+    def test_desktop_app_opens_browser_tab_and_quits_cleanly(self):
+        from brain.desktop import app
 
-        from brain.desktop import app, preferences
-
-        preferences.save(background=saved_background)
+        result = {}
+        opened = threading.Event()
         server = mock.Mock()
-        server.serve_forever.side_effect = lambda: time.sleep(30)
-        fake_window = mock.Mock()
         tray = mock.Mock()
         tray.start.return_value = True
         tray.active.return_value = True
-        result = {}
-        captured = {}
-        closed_event = threading.Event()
 
         def create(brain, port, actions=None, settings=None):
-            self.assertIn("background", actions)
-            self.assertIn("background", settings())
             result["actions"] = actions
-
             return server, 8765
 
-        def fake_open_window(url, on_closing=None, on_closed=None):
-            captured["on_closing"] = on_closing
-            captured["on_closed"] = on_closed
+        def open_browser(url, new=0):
+            result["url"] = url
+            result["new"] = new
+            opened.set()
+            return True
 
-            return fake_window
-
-        def fake_close(window):
-            closed_event.set()
-
-        def fake_start(debug=False):
-            closed_event.wait(10)
-
-        with mock.patch("brain.web.server.create_server", create), \
-                mock.patch("brain.cli.prepare_ai"), \
-                mock.patch("brain.core.scheduler.start_scheduler"), \
-                mock.patch.object(app, "Tray", return_value=tray), \
-                mock.patch.object(app.window, "open_window", side_effect=fake_open_window), \
-                mock.patch.object(app.window, "hide"), \
-                mock.patch.object(app.window, "start", side_effect=fake_start), \
-                mock.patch.object(app.window, "close", side_effect=fake_close) as close:
+        with mock.patch("brain.web.server.create_server", side_effect=create), \
+             mock.patch("brain.cli.prepare_ai"), \
+             mock.patch("brain.core.scheduler.start_scheduler"), \
+             mock.patch.object(app, "Tray", return_value=tray), \
+             mock.patch.object(app.webbrowser, "open", side_effect=open_browser), \
+             mock.patch.object(app.instance, "port_running", return_value=None), \
+             mock.patch.object(app.instance, "register"), \
+             mock.patch.object(app.instance, "forget") as forget, \
+             mock.patch.object(app.window, "open_window") as open_window, \
+             mock.patch.object(app.window, "close") as close:
             thread = threading.Thread(target=lambda: result.setdefault("code", app.execute(self.brain, 8765)), daemon=True)
             thread.start()
-            time.sleep(1.0)
+            self.assertTrue(opened.wait(3))
+            self.assertEqual(result["url"], "http://127.0.0.1:8765")
+            self.assertEqual(result["new"], 2)
+            open_window.assert_not_called()
 
-            # el usuario cierra la ventana (botón de cerrar del sistema)
-            allowed = captured["on_closing"]()
+            result["actions"]["quit"]()
+            thread.join(timeout=3)
 
-            if allowed:
-                captured["on_closed"]()
-                closed_event.set()  # as real pywebview would once it's actually gone
-
-            window_closes.set()
-            thread.join(timeout=4)
-
-            if thread.is_alive():
-                result["actions"]["quit"]()
-                thread.join(timeout=4)
-
-            return result, thread, tray, close
-
-    def test_close_the_window_close_brain_y_the_icon(self):
-        result, thread, tray, close = self.run_app(False, threading.Event())
+        self.assertFalse(thread.is_alive())
         self.assertEqual(result.get("code"), 0)
-        tray.stop.assert_called_once()  # el icono se quita
-        close.assert_called_once()  # y la ventana se cierra del todo
-
-    def test_with_second_plano_close_the_window_no_close_brain(self):
-        closes = threading.Event()
-        result, thread, tray, close = self.run_app(True, closes)
-        # No terminó por cerrar la ventana: solo lo hizo al pedir "Salir" desde el icono.
-        self.assertEqual(result.get("code"), 0)
-        self.assertTrue(closes.is_set())
         tray.stop.assert_called_once()
-        self.assertTrue(close.called)  # closed via "quit" and again in the cleanup; both are harmless
+        server.shutdown.assert_called_once()
+        forget.assert_called_once()
+        close.assert_not_called()

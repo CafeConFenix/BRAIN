@@ -1251,7 +1251,10 @@ def create_server(brain, port=None, access=None, on_show=None, actions=None, set
 def serve(brain, port=None, open_browser=True):
     """Starts BRAIN's web interface at http://127.0.0.1:<port>."""
 
+    from brain.desktop import instance
+
     server, port = create_server(brain, port)
+    instance.register(port)
 
     url = f"http://127.0.0.1:{port}"
 
@@ -1271,5 +1274,6 @@ def serve(brain, port=None, open_browser=True):
 
     finally:
         server.server_close()
+        instance.forget()
 
         logger.system("Web interface closed")

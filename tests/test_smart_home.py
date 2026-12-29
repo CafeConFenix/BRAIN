@@ -278,6 +278,23 @@ class TestTuyaCatalog(CaseTuyaLocal):
         self.assertEqual(names["Kitchen bulb"]["on"], True)
         self.assertEqual(names["Kitchen bulb"]["brightness_pct"], 50)  # dp 500/1000 -> 128/255 -> 50%
 
+    def test_missing_udp_broadcast_uses_saved_ip_without_a_second_scan(self):
+        fake = sys.modules["tinytuya"]
+        fake.scanner.devices.side_effect = None
+        fake.scanner.devices.return_value = {
+            "plug1": {"ip": "192.168.1.50", "version": 3.3},
+        }
+        self.dom.forget_catalog()
+
+        panel = self.dom.panel()
+        names = {d["name"] for group in panel["groups"] for d in group["devices"]}
+
+        self.assertIn("Salon plug", names)
+        self.assertIn("Kitchen bulb", names)
+        fake.scanner.devices.assert_called_once()
+        fake.find_device.assert_not_called()
+        self.assertEqual(fake.scanner.devices.call_args.kwargs["wantids"], ("plug1", "bulb1"))
+
     def test_tuya_and_home_assistant_devices_coexist(self):
         self.ha = FakeHomeAssistant()
         self.ha.start()
