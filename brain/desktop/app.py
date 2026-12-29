@@ -53,7 +53,12 @@ def execute(brain, port: int, background: bool = False) -> int:
         # in a second, tab-less WebView window. The tray app/server remains
         # alive when the tab is closed and can open a fresh tab on demand.
         with lock:
-            webbrowser.open(url, new=2)
+            if state["with_tray"]:
+                webbrowser.open(url, new=2)
+            else:
+                # Without a tray there would be no way to reopen or quit a
+                # browser-only session, so retain the native fallback.
+                state["window"] = window.open_window(url, on_closing=on_closing, on_closed=on_closed)
 
     def mute() -> None:
         notices = brain.modules.get("notices")
