@@ -103,12 +103,9 @@ _SCAN_LOCK = threading.Lock()
 # default listening window is 18 seconds), but a network with no
 # responding devices, a firewall silently dropping the broadcast, or some
 # other OS-level quirk should never be able to hang the whole page forever.
-# A normal UDP listening window is about 18 seconds. When Tuya devices
-# do not broadcast, tinytuya can also poll their known IPs afterwards.
-# Leave room for those connection attempts without making the web request
-# unbounded.
-_SCAN_TIMEOUT = 25
-_SCAN_LOCK_TIMEOUT = 30
+# TinyTuya's normal UDP listening window is about 18 seconds.
+_SCAN_TIMEOUT = 20
+_SCAN_LOCK_TIMEOUT = 25
 
 
 def _scan_with_timeout(call):
@@ -632,17 +629,15 @@ def locate(device):
 
 def locate_all(devices):
     """
-    Locate several linked devices in one TinyTuya scan.
+    Locate several linked devices in one TinyTuya UDP scan.
 
-    devices may contain the saved Tuya device records (preferred) or
-    bare device IDs for backwards compatibility. Passing saved IPs and
-    local keys lets TinyTuya poll devices that do not broadcast UDP
-    announcements - a common situation with some Wi-Fi access points,
-    VLANs and newer Tuya firmware.
+    devices may contain saved Tuya device records or bare IDs. The saved
+    records are used by the caller as a direct-IP fallback when a device
+    does not broadcast; that fallback tries BRAIN's supported protocol
+    versions without starting another network-wide scan.
 
     Returns {device_id: (ip, version)}. Missing devices are deliberately
-    omitted; callers should use a saved IP if one is available and must
-    not start a second scan for each missing device.
+    omitted so callers can use their saved IP or fail quickly.
     """
     records = list(devices)
     ids = tuple(dict.fromkeys(
@@ -654,25 +649,11 @@ def locate_all(devices):
     if not ids:
         return {}
 
-    configured = [
-        {"id": str(item["id"]), "key": str(item["local_key"]), "ip": str(item["ip"])}
-        for item in records
-        if isinstance(item, dict) and item.get("id") and item.get("local_key") and item.get("ip")
-    ]
-
     from tinytuya import scanner
 
     try:
         found = _scan_with_timeout(
-            lambda: scanner.devices(
-                verbose=False,
-                poll=True,
-                forcescan=False,
-                byID=True,
-                wantids=ids,
-                tuyadevices=configured,
-                poll_configured=bool(configured),
-            )
+            lambda: scanner.devices(verbose=False, poll=False, forcescan=False, byID=True, wantids=ids)
         )
     except TuyaLocalError:
         raise
