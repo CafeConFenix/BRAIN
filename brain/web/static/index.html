@@ -2517,6 +2517,7 @@ async function cargarAjustes() {
 
 let tuyaSondeo = null;
 let tuyaPollBusy = false;
+let tuyaSyncSondeo = null;
 
 async function pintarEstadoTuya() {
   try {
@@ -2528,10 +2529,18 @@ async function pintarEstadoTuya() {
       $("tuyaFormulario").style.display = "none";
       $("tuyaEnlazado").style.display = "none";
     } else if (tuya.configured) {
-      $("tuyaEstado").textContent = "Cuenta conectada" + (tuya.username ? " (" + tuya.username + ")" : "") + ". " + tuya.devices + " dispositivo(s) encontrados.";
       $("tuyaFormulario").style.display = "none";
       $("tuyaEnlazado").style.display = "";
+      if (tuya.syncing) {
+        $("tuyaEstado").textContent = "Cuenta conectada. Recuperando la lista de dispositivos de Tuya…";
+        programarSincronizacionTuya(1200);
+      } else {
+        pararSincronizacionTuya();
+        $("tuyaEstado").textContent = "Cuenta conectada" + (tuya.username ? " (" + tuya.username + ")" : "") + ". " + tuya.devices + " dispositivo(s) encontrados.";
+        if (tuya.sync_error) $("tuyaEstado").textContent += " No se pudo actualizar la lista de dispositivos: " + tuya.sync_error;
+      }
     } else {
+      pararSincronizacionTuya();
       $("tuyaEstado").textContent = "Pendiente de conectar.";
       $("tuyaFormulario").style.display = "";
       $("tuyaEnlazado").style.display = "none";
@@ -2542,6 +2551,35 @@ async function pintarEstadoTuya() {
 
 function pararSondeoTuya() {
   if (tuyaSondeo) { clearTimeout(tuyaSondeo); tuyaSondeo = null; }
+}
+
+function pararSincronizacionTuya() {
+  if (tuyaSyncSondeo) { clearTimeout(tuyaSyncSondeo); tuyaSyncSondeo = null; }
+}
+
+function programarSincronizacionTuya(delay) {
+  pararSincronizacionTuya();
+  tuyaSyncSondeo = setTimeout(sondearSincronizacionTuya, delay || 2500);
+}
+
+async function sondearSincronizacionTuya() {
+  try {
+    const config = await api("/api/config/state");
+    const tuya = config.tuya || {};
+    if (!tuya.configured) { pararSincronizacionTuya(); return; }
+    if (tuya.syncing) {
+      $("tuyaEstado").textContent = "Cuenta conectada. Descargando la lista de dispositivos…";
+      programarSincronizacionTuya(2500);
+      return;
+    }
+    pararSincronizacionTuya();
+    $("tuyaEstado").textContent = "Cuenta conectada" + (tuya.username ? " (" + tuya.username + ")" : "") + ". " + tuya.devices + " dispositivo(s) encontrados.";
+    if (tuya.sync_error) $("tuyaEstado").textContent += " No se pudo actualizar la lista de dispositivos: " + tuya.sync_error;
+    refrescarDispositivos();
+  } catch (e) {
+    $("tuyaEstado").textContent = "Cuenta conectada. No he podido consultar el estado de los dispositivos; volveré a intentarlo. " + e.message;
+    programarSincronizacionTuya(5000);
+  }
 }
 
 function programarSondeoTuya(delay) {
@@ -2560,13 +2598,9 @@ async function sondearTuya() {
     } else if (p.done) {
       pararSondeoTuya();
       await pintarEstadoTuya();
-      if (p.device_error) {
-        $("tuyaEstado").textContent += " La cuenta se ha conectado, pero Tuya no ha permitido descargar la lista de dispositivos: " + p.device_error;
-        aviso("Cuenta conectada; no se pudo descargar la lista de dispositivos.", true);
-      } else {
-        aviso("Cuenta de Tuya/Smart Life conectada");
-      }
-      refrescarDispositivos();
+      aviso("Cuenta de Tuya/Smart Life conectada");
+      if (p.discovering) sondearSincronizacionTuya();
+      else refrescarDispositivos();
     } else {
       $("tuyaEstado").textContent = p.busy
         ? "Tuya está terminando de procesar la conexión…"
