@@ -14,7 +14,7 @@ if not defined PY (
 )
 
 rem BRAIN relaunches itself with pythonw.exe (no black window) and this window closes right away.
-%PY% main.py --desktop %*
+%PY% main.py --web %*
 set "CODE=%errorlevel%"
 
 if not "%CODE%"=="0" (
