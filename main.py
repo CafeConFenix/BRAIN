@@ -26,7 +26,7 @@ def read_arguments(arguments=None):
         "--desktop",
         "--escritorio",
         action="store_true",
-        help="open BRAIN as a program with its own window and a tray icon",
+        help="open BRAIN in your browser with a tray icon",
     )
 
     mode.add_argument(
@@ -40,7 +40,7 @@ def read_arguments(arguments=None):
         "--close",
         "--cerrar",
         action="store_true",
-        help="close BRAIN completely (window, tray icon and program) and exit",
+        help="close BRAIN completely (server and tray icon) and exit",
     )
 
     mode.add_argument(
@@ -75,7 +75,7 @@ def read_arguments(arguments=None):
         "--background",
         "--segundo-plano",
         action="store_true",
-        help="with --desktop: start with only the tray icon, without opening the window",
+        help="with --desktop: start with only the tray icon, without opening a browser tab",
     )
 
     parser.add_argument(
