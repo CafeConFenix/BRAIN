@@ -267,6 +267,12 @@ class TestTuyaConfig(CaseWeb):
         self.assertEqual(r["devices"], 2)
         link.assert_called_once_with("abc", "TOK", {"username": "luis"})
 
+    def test_qr_polling_is_sequential_in_the_web_ui(self):
+        html = (Path(__file__).resolve().parents[1] / "brain" / "web" / "static" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("function programarSondeoTuya", html)
+        self.assertIn("setTimeout(sondearTuya", html)
+        self.assertNotIn("setInterval(async () =>", html)
+
     def test_poll_without_a_pending_qr_fails(self):
         self.assertEqual(self.ask("POST", "/api/config/tuya/poll", {})[0], 400)
 
