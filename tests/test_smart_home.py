@@ -292,11 +292,8 @@ class TestTuyaCatalog(CaseTuyaLocal):
         self.assertIn("Salon plug", names)
         self.assertIn("Kitchen bulb", names)
         fake.scanner.devices.assert_called_once()
-        self.assertTrue(fake.scanner.devices.call_args.kwargs["poll_configured"])
-        self.assertEqual(fake.scanner.devices.call_args.kwargs["tuyadevices"], [
-            {"id": "plug1", "key": "key1", "ip": "192.168.1.50"},
-            {"id": "bulb1", "key": "key2", "ip": "192.168.1.51"},
-        ])
+        fake.find_device.assert_not_called()
+        self.assertEqual(fake.scanner.devices.call_args.kwargs["wantids"], ("plug1", "bulb1"))
 
     def test_tuya_and_home_assistant_devices_coexist(self):
         self.ha = FakeHomeAssistant()
