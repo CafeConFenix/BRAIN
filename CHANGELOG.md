@@ -4,7 +4,7 @@ All relevant BRAIN changes are documented in this file.
 
 ---
 
-## [2.8.8] - 2026-12-30
+## Unreleased
 
 ### Fixed
 

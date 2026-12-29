@@ -43,7 +43,7 @@ jobs:
         id: version
         shell: pwsh
         env:
-          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+          RELEASE_VERSION: ${{ inputs.version }}
         run: |
           $config = Get-Content "brain\core\config.py" -Raw
           if ($config -notmatch 'VERSION\s*=\s*"([^"]+)"') { throw "Could not read BRAIN version." }

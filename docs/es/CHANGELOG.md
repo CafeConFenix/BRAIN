@@ -4,7 +4,7 @@ Todos los cambios relevantes de BRAIN se documentan en este archivo.
 
 ---
 
-## [2.8.8] - 2026-12-30
+## Sin publicar
 
 ### Arreglado
 
