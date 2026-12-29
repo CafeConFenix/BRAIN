@@ -8,6 +8,7 @@ is never sent back to the web page.
 """
 
 import json
+import threading
 import time
 from pathlib import Path
 
@@ -119,6 +120,7 @@ def find_ha() -> dict:
 # restart (the user would have to restart the link anyway), and it is
 # only ever needed between "generate QR" and "poll" on the same machine.
 _pending_qr = {}
+_tuya_poll_lock = threading.Lock()
 
 
 def tuya_qr(data) -> dict:
@@ -136,24 +138,56 @@ def tuya_qr(data) -> dict:
 
 
 def tuya_poll() -> dict:
-    """Check whether the user has scanned and confirmed the pending QR code."""
+    """Check QR login without allowing overlapping polls or duplicate linking."""
 
-    if not _pending_qr:
-        raise ValueError(t("Generate a QR code first."))
+    # The browser polls every few seconds and each HTTP request has its own
+    # server thread. A slow Tuya response or the first device-list fetch must
+    # never let a second request consume the same QR token concurrently.
+    if not _tuya_poll_lock.acquire(blocking=False):
+        return {"done": False, "busy": True}
 
-    if time.time() - _pending_qr.get("started", 0) > tuya_local.QR_TIMEOUT_SECONDS:
+    try:
+        if not _pending_qr:
+            raise ValueError(t("Generate a QR code first."))
+
+        if time.time() - _pending_qr.get("started", 0) > tuya_local.QR_TIMEOUT_SECONDS:
+            _pending_qr.clear()
+            return {"expired": True}
+
+        result = tuya_local.poll_qr(_pending_qr["token"], _pending_qr["user_code"])
+
+        if not result["done"]:
+            return {
+                "done": False,
+                "code": result.get("code"),
+                "message": result.get("message", ""),
+            }
+
+        user_code, token = _pending_qr["user_code"], _pending_qr["token"]
+
+        try:
+            account, devices = tuya_local.link_account(user_code, token, result["info"])
+        except TuyaLocalError as error:
+            # link_account saves the confirmed credentials before fetching
+            # device metadata. If that later fetch fails, the QR login itself
+            # has still succeeded: keep the account and report the separate
+            # device-list problem instead of making the user scan again.
+            if not tuya_local.linked():
+                raise
+
+            account, devices = tuya_local.read_account(), tuya_local.read_devices()
+            _pending_qr.clear()
+            return {
+                "done": True,
+                "username": account.get("username", ""),
+                "devices": len(devices),
+                "device_error": str(error),
+            }
+
         _pending_qr.clear()
-        return {"expired": True}
-
-    result = tuya_local.poll_qr(_pending_qr["token"], _pending_qr["user_code"])
-
-    if not result["done"]:
-        return {"done": False}
-
-    account, devices = tuya_local.link_account(_pending_qr["user_code"], _pending_qr["token"], result["info"])
-    _pending_qr.clear()
-
-    return {"done": True, "username": account.get("username", ""), "devices": len(devices)}
+        return {"done": True, "username": account.get("username", ""), "devices": len(devices)}
+    finally:
+        _tuya_poll_lock.release()
 
 
 def tuya_unlink() -> dict:
