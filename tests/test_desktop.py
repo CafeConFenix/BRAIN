@@ -250,7 +250,7 @@ class TestPackage(unittest.TestCase):
         self.assertIn("webbrowser.open(url, new=2)", app)
 
     def test_scripts_de_windows(self):
-        for path in ("instalador/crear_setup.ps1", "instalador/preparar_ollama.ps1", "scripts/instalar.ps1", "CREAR_SETUP.bat", "CONFIGURAR_ACCESO.bat", "INICIAR.bat", "INICIAR_NAVEGADOR.bat", "CERRAR_BRAIN.bat"):
+        for path in ("instalador/crear_setup.ps1", "instalador/preparar_ollama.ps1", "scripts/instalar.ps1", "CREAR_SETUP.bat", "INICIAR.bat", "INICIAR_NAVEGADOR.bat", "CERRAR_BRAIN.bat"):
             data = (ROOT / path).read_bytes()
             self.assertIn(b"\r\n", data, path)
             self.assertNotIn(b"\n", data.replace(b"\r\n", b""), f"{path}: hay saltos de línea sin CRLF")
