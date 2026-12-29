@@ -224,8 +224,9 @@ def main(arguments=None):
         options.configure_energy,
     ))
     if web_mode or options.desktop:
-        from brain.desktop import instance
         import webbrowser
+
+        from brain.desktop import instance
 
         running = instance.port_running()
         if running:
