@@ -103,8 +103,12 @@ _SCAN_LOCK = threading.Lock()
 # default listening window is 18 seconds), but a network with no
 # responding devices, a firewall silently dropping the broadcast, or some
 # other OS-level quirk should never be able to hang the whole page forever.
-_SCAN_TIMEOUT = 20
-_SCAN_LOCK_TIMEOUT = 25
+# A normal UDP listening window is about 18 seconds. When Tuya devices
+# do not broadcast, tinytuya can also poll their known IPs afterwards.
+# Leave room for those connection attempts without making the web request
+# unbounded.
+_SCAN_TIMEOUT = 25
+_SCAN_LOCK_TIMEOUT = 30
 
 
 def _scan_with_timeout(call):
