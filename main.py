@@ -259,7 +259,18 @@ def main(arguments=None):
 
         return 0
 
+    from brain.desktop import instance
     from brain.web.server import serve
+    import webbrowser
+
+    running = instance.port_running()
+    if running:
+        # Reuse the server started by Windows autostart or another launcher.
+        # Desktop mode exposes a show action; plain web mode may not, so the
+        # direct URL fallback covers both.
+        if not instance.ask_show(running):
+            webbrowser.open(f"http://127.0.0.1:{running}", new=2)
+        return 0
 
     ready, message = prepare_ai(brain, interactive=False)
 
