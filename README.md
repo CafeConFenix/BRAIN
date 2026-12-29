@@ -22,7 +22,7 @@
 
 ## 🖥️ See it running
 
-BRAIN is a real desktop app: its own window, a tray icon, notifications with your own sounds, and a local web UI. Light and dark themes, responsive down to mobile. Phone access is disabled in this version.
+BRAIN runs locally in your regular browser tab, with a Windows tray icon, native notifications with your own sounds, and a private web UI. Light and dark themes, responsive down to mobile. Phone access is disabled in this version.
 
 <table>
   <tr>
@@ -49,7 +49,7 @@ BRAIN is a real desktop app: its own window, a tray icon, notifications with you
 
 ### 🪶 Ultralight core — practically zero pip dependencies
 - Pure Python 3.9+ standard library: `http.server`, `sqlite3`, `threading`, `zipfile`. Nothing to `pip install` for the core.
-- The one exception is the desktop window itself: [`pywebview`](https://pywebview.flowrl.com/), so BRAIN shows up in its own native window instead of launching Edge or Chrome. `INSTALAR.bat` installs it automatically; if it's ever missing, BRAIN still works, it just opens your default browser instead.
+- The optional Windows tray/background host uses [`pywebview`](https://pywebview.flowrl.com/); the main interface itself always opens in your regular browser tab. `INSTALAR.bat` installs the optional package automatically.
 - Modular by design: drop a file in `brain/modules/` or `brain/tools/builtin/` and it is discovered automatically.
 - Data stays on your disk: SQLite for time series, plain JSON you can open in Notepad for everything else. Atomic writes, daily ZIP backups (last 5 kept), one-sentence restore.
 
@@ -128,8 +128,8 @@ Prefer a wizard installer? Double-click **`CREAR_SETUP.bat`** once: it builds a 
 | --- | --- |
 | `INSTALAR.bat` | One-time setup: Python, AI engine (Ollama if present, bundled otherwise), model, shortcuts, autostart |
 | `CREAR_SETUP.bat` | Builds a shareable `instalbrain (version).exe` wizard |
-| `INICIAR.bat` | Starts BRAIN as a desktop app (own window + tray icon) |
-| `INICIAR_NAVEGADOR.bat` | Starts BRAIN in your browser instead |
+| `INICIAR.bat` | Starts BRAIN and opens its interface in a browser tab (with tray icon) |
+| `INICIAR_NAVEGADOR.bat` | Opens the existing BRAIN tab, or starts browser-only mode |
 | `INICIAR_CONSOLA.bat` | Chat in a terminal window |
 | `CERRAR_BRAIN.bat` | Fully quits BRAIN (also: tray icon → *Quit*, or Settings → *Close BRAIN*) |
 | `MEJORAR_IA.bat` | Re-measures your PC and picks a better model |
