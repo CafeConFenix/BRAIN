@@ -1192,7 +1192,7 @@ async function refrescarDispositivos() {
     }
     if (r.error) { caja.appendChild(el("p", "vacio", r.error)); return; }
     $("casaCuenta").textContent = r.total ? "(" + r.total + ")" : "";
-    if (!r.total) caja.appendChild(el("p", "vacio", r.hidden ? T("Has ocultado todos los dispositivos. Usa «Elegir dispositivos» para mostrar los que quieras.") : T("Home Assistant no tiene luces, enchufes ni persianas todavía.")));
+    if (!r.total) caja.appendChild(el("p", "vacio", r.hidden ? T("Has ocultado todos los dispositivos. Usa «Elegir dispositivos» para mostrar los que quieras.") : T("No hay luces, enchufes ni persianas en las integraciones conectadas todavía.")));
     r.groups.forEach((g) => {
       caja.appendChild(el("div", "habitacion", g.room));
       g.devices.forEach((d) => {
