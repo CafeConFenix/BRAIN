@@ -1,4 +1,4 @@
-"""BRAIN as a program: server, its own window, a tray icon and background notices."""
+"""BRAIN as a program: local server, browser tab, tray icon and background notices."""
 
 import signal
 import threading
