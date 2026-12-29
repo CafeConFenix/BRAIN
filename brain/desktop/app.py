@@ -21,9 +21,11 @@ def execute(brain, port: int, background: bool = False) -> int:
     running = instance.port_running()
 
     if running:
-        # A BRAIN is already open: just ask it to show its window.
-        if not background:
-            instance.ask_show(running)
+        # Reuse the existing server. A desktop-mode instance handles the
+        # request by opening a browser tab; a browser-only instance has no
+        # tray action, so open its existing URL directly.
+        if not background and not instance.ask_show(running):
+            webbrowser.open(f"http://127.0.0.1:{running}", new=2)
 
         return 0
 
