@@ -18,6 +18,7 @@
   "locks": "cerraduras",
   "alarms": "alarmas",
   "The smart home is not connected yet. Open Settings and use \"Wizard: Home Assistant and energy\" to connect BRAIN to Home Assistant.": "La dom\u00f3tica no est\u00e1 conectada todav\u00eda. Ve a Ajustes y usa \u00abAsistente: Home Assistant y energ\u00eda\u00bb para conectar BRAIN con Home Assistant.",
+  "Connect Home Assistant or link your Tuya/Smart Life account in Settings to use smart-home devices.": "La dom\u00f3tica no est\u00e1 conectada. Conecta Home Assistant o vincula tu cuenta Tuya/Smart Life desde Ajustes."
   "Home Assistant rejected the access token. Create a new one in Settings \u2192 \"Wizard: Home Assistant and energy\".": "Home Assistant ha rechazado la llave de acceso (token). Crea una nueva en Ajustes \u2192 \u00abAsistente: Home Assistant y energ\u00eda\u00bb.",
   "Home Assistant does not recognise the request {0}.": "Home Assistant no reconoce la petición {0}.",
   "Home Assistant answered with an error ({0}): {1}": "Home Assistant respondió con un error ({0}): {1}",

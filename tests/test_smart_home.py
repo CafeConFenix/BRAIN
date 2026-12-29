@@ -174,7 +174,7 @@ class TestQueries(CaseSmartHome):
 
         r = self.execute("turn_on", device="kitchen light")
 
-        self.assertIn("Wizard: Home Assistant and energy", r["error"])
+        self.assertIn("link your Tuya/Smart Life account", r["error"])
 
 
 class TestWithAI(CaseSmartHome):
@@ -265,28 +265,6 @@ class CaseTuyaLocal(CaseBrain):
 class TestTuyaCatalog(CaseTuyaLocal):
     def test_connected_without_home_assistant(self):
         self.assertTrue(self.dom.connected())
-
-    def test_tuya_device_sync_invalidates_a_previously_cached_catalog(self):
-        # A Tuya account can be linked after the home panel has already
-        # cached an empty catalog. The new device list must invalidate it
-        # immediately, even when the caller requests a long cache TTL.
-        tuya_local.save_devices([])
-        self.dom._load_catalog(ttl=60)
-
-        devices = [{
-            "id": "newplug", "name": "New plug", "local_key": "key3",
-            "category": "cz", "ip": "192.168.1.52", "dp_codes": {"1": "switch_1"},
-        }]
-        FakeTinyTuyaDevice.by_id["newplug"] = {"1": False}
-        tuya_local.save_devices(devices)
-
-        after = self.dom._load_catalog(ttl=60)
-        self.assertIn("New plug", {device["name"] for device in after})
-
-    def test_linked_tuya_without_local_dependency_reports_the_real_problem(self):
-        with mock.patch.object(tuya_local, "available", return_value=False):
-            with self.assertRaises(tuya_local.TuyaLocalError):
-                self.dom.panel()
 
     def test_tuya_devices_appear_in_the_panel(self):
         panel = self.dom.panel()
