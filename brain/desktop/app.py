@@ -47,11 +47,11 @@ def execute(brain, port: int, background: bool = False) -> int:
         quit_app.set()
 
     def show() -> None:
+        # BRAIN's main interface belongs in the user's regular browser, not
+        # in a second, tab-less WebView window. The tray app/server remains
+        # alive when the tab is closed and can open a fresh tab on demand.
         with lock:
-            state["window"] = window.open_window(url, on_closing=on_closing, on_closed=on_closed)
-
-            if state["window"] is None:
-                webbrowser.open(url)
+            webbrowser.open(url, new=2)
 
     def mute() -> None:
         notices = brain.modules.get("notices")
