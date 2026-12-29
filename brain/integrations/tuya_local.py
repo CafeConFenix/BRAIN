@@ -369,7 +369,11 @@ def poll_qr(token, user_code):
     result = _http_json("GET", url)
 
     if not result.get("success"):
-        return {"done": False}
+        # Keep the original response details. Some Tuya errors are reported
+        # through this same response shape as a QR that is simply not
+        # confirmed yet; showing the code/message makes that distinction
+        # diagnosable without silently swallowing Tuya's answer.
+        return {"done": False, "code": result.get("code"), "message": result.get("msg", "")}
 
     info = dict(result.get("result") or {})
     info["t"] = result.get("t")
