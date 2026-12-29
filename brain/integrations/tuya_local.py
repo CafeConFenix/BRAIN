@@ -370,7 +370,12 @@ def poll_qr(token, user_code):
         # through this same response shape as a QR that is simply not
         # confirmed yet; showing the code/message makes that distinction
         # diagnosable without silently swallowing Tuya's answer.
-        return {"done": False, "code": result.get("code"), "message": result.get("msg", "")}
+        pending = {"done": False}
+        if result.get("code") is not None:
+            pending["code"] = result["code"]
+        if result.get("msg"):
+            pending["message"] = result["msg"]
+        return pending
 
     info = dict(result.get("result") or {})
     info["t"] = result.get("t")
