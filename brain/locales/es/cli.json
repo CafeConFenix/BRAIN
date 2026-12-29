@@ -27,7 +27,7 @@
   "Modules": "Módulos",
   "Tools": "Herramientas",
   "VIEW THE INVERTER IN REAL TIME": "VER EL INVERSOR EN TIEMPO REAL",
-  "You need to connect Home Assistant first: run CONFIGURAR_DOMOTICA.bat.": "Primero hay que conectar Home Assistant: ejecuta CONFIGURAR_DOMOTICA.bat.",
+  "Connect Home Assistant in Settings → Home and energy first.": "Primero conecta Home Assistant desde Ajustes → Casa y energía.",
   "Error": "Error",
   "Home Assistant has no power sensor (W or kW).": "Home Assistant no tiene ningún sensor de potencia (W o kW).",
   "First add your inverter in Home Assistant (Settings > Devices & Services) and run this again.": "Primero añade tu inversor en Home Assistant (Ajustes > Dispositivos y servicios) y vuelve a ejecutar esto.",

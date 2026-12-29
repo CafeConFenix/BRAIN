@@ -59,7 +59,7 @@ The token is saved to `data\smart_home\home_assistant.json`, only on your PC. Do
 | Symptom | Fix |
 | --- | --- |
 | "Can't connect to Home Assistant" | Check that it's on and that this PC is on the same network/wifi. Try opening its address in the browser. |
-| "The access key was rejected" | Create a new token and run `CONFIGURAR_DOMOTICA.bat` again. |
+| "The access key was rejected" | Create a new token and replace it in **Settings → Home and energy**. |
 | "I can't find a matching device" | Check the name in Home Assistant. BRAIN will tell you which devices it sees. |
 | BRAIN doesn't understand which room you mean | Assign the device to an Area in Home Assistant. |
 | New devices don't show up | BRAIN refreshes the list every minute; wait a bit or repeat the command. |

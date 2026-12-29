@@ -59,7 +59,7 @@ El token se guarda en `datos\domotica\home_assistant.json`, solo en tu PC. No lo
 | Síntoma | Solución |
 | --- | --- |
 | «No puedo conectar con Home Assistant» | Comprueba que está encendido y que este PC está en la misma red/wifi. Prueba a abrir su dirección en el navegador. |
-| «Ha rechazado la llave de acceso» | Crea un token nuevo y vuelve a ejecutar `CONFIGURAR_DOMOTICA.bat`. |
+| «Ha rechazado la llave de acceso» | Crea un token nuevo y sustitúyelo en **Ajustes → Casa y energía**. |
 | «No encuentro ningún aparato que encaje» | Revisa el nombre en Home Assistant. BRAIN te dirá qué aparatos ve. |
 | BRAIN no entiende de qué habitación hablas | Asigna el aparato a un Área en Home Assistant. |
 | Los aparatos nuevos no aparecen | BRAIN refresca la lista cada minuto; espera un poco o repite la orden. |

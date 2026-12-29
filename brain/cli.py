@@ -233,7 +233,7 @@ def configure_energy(brain):
     ha = HomeAssistant()
 
     if not ha.configured:
-        print(t("You need to connect Home Assistant first: run CONFIGURAR_DOMOTICA.bat."))
+        print(t("Connect Home Assistant in Settings → Home and energy first."))
         return 1
 
     try:
