@@ -193,7 +193,7 @@ class SmartHome(ModuleBase):
             # One single UDP scan for every device, instead of one per
             # device - see tuya_local.locate()'s docstring for why doing
             # this in a loop can fail with WinError 10048 on Windows.
-            located_by_id = tuya_local.locate_all([device["id"] for device in devices])
+            located_by_id = tuya_local.locate_all(devices)
         except TuyaLocalError as error:
             logger.error(f"Tuya device discovery: {error}")
             located_by_id = {}
@@ -208,7 +208,13 @@ class SmartHome(ModuleBase):
             name = device["name"]
 
             try:
-                values = self._tuya_values(device, located=located_by_id.get(device["id"]))
+                # A completed batch scan is authoritative for this refresh.
+                # If it did not hear a device, try its saved IP directly (when
+                # available) rather than starting another full UDP scan for
+                # every device in the list. With no saved IP, fail quickly and
+                # let the next normal refresh retry discovery.
+                located = located_by_id.get(device["id"], (device.get("ip") or None, None))
+                values = self._tuya_values(device, located=located)
             except TuyaLocalError as error:
                 logger.error(f"Tuya device refresh ({name}): {error}")
                 values = None
