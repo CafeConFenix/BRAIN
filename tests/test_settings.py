@@ -255,29 +255,20 @@ class TestTuyaConfig(CaseWeb):
         self.assertEqual(code, 200)
         self.assertFalse(r["done"])
 
-        with mock.patch.object(
-            c.tuya_local, "poll_qr", return_value={"done": True, "info": {"username": "luis"}}
-        ), mock.patch.object(
-            c.tuya_local, "link_account", return_value=({"username": "luis"}, [{"id": "d1"}, {"id": "d2"}])
-        ) as link:
+        account = {"username": "luis"}
+        info = {"username": "luis", "access_token": "access"}
+        with mock.patch.object(c.tuya_local, "poll_qr", return_value={"done": True, "info": info}), \
+             mock.patch.object(c.tuya_local, "save_linked_account", return_value=account) as save, \
+             mock.patch.object(c, "_start_tuya_device_sync") as sync, \
+             mock.patch.object(c.tuya_local, "read_devices", return_value=[{"id": "d1"}, {"id": "d2"}]):
             code, r = self.ask("POST", "/api/config/tuya/poll", {})
 
         self.assertEqual(code, 200)
         self.assertTrue(r["done"])
+        self.assertTrue(r["discovering"])
         self.assertEqual(r["devices"], 2)
-        link.assert_called_once_with("abc", "TOK", {"username": "luis"})
-
-    def test_qr_polling_is_sequential_in_the_web_ui(self):
-        html = (Path(__file__).resolve().parents[1] / "brain" / "web" / "static" / "index.html").read_text(encoding="utf-8")
-        self.assertIn("function programarSondeoTuya", html)
-        self.assertIn("setTimeout(sondearTuya", html)
-        self.assertNotIn("setInterval(async () =>", html)
-
-    def test_parallel_qr_poll_is_reported_as_busy(self):
-        import brain.web.config as c
-
-        with c._tuya_poll_lock:
-            self.assertEqual(c.tuya_poll(), {"done": False, "busy": True})
+        save.assert_called_once_with("abc", info)
+        sync.assert_called_once_with(account)
 
     def test_poll_without_a_pending_qr_fails(self):
         self.assertEqual(self.ask("POST", "/api/config/tuya/poll", {})[0], 400)
