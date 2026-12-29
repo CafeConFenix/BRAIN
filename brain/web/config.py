@@ -129,12 +129,17 @@ def tuya_qr(data) -> dict:
     if not tuya_local.available():
         raise ValueError(t("This BRAIN installation does not have the Tuya/Smart Life feature installed."))
 
-    result = tuya_local.request_qr(data.get("user_code"))
-    _pending_qr["token"] = result["token"]
-    _pending_qr["user_code"] = result["user_code"]
-    _pending_qr["started"] = time.time()
+    if not _tuya_poll_lock.acquire(blocking=False):
+        raise ValueError(t("Tuya is finishing the previous login attempt. Wait a moment and try again."))
 
-    return {"qr_svg": result["qr_svg"]}
+    try:
+        result = tuya_local.request_qr(data.get("user_code"))
+        _pending_qr["token"] = result["token"]
+        _pending_qr["user_code"] = result["user_code"]
+        _pending_qr["started"] = time.time()
+        return {"qr_svg": result["qr_svg"]}
+    finally:
+        _tuya_poll_lock.release()
 
 
 def tuya_poll() -> dict:
