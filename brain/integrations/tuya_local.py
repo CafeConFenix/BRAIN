@@ -378,12 +378,8 @@ def poll_qr(token, user_code):
     return {"done": True, "info": info}
 
 
-def link_account(user_code, token, info):
-    """
-    Save the linked account and fetch its device list for the first time.
-
-    `info` is the dict `poll_qr` returned once login succeeded.
-    """
+def save_linked_account(user_code, info):
+    """Persist credentials as soon as Tuya confirms the QR login."""
 
     account = {
         "user_code": user_code,
@@ -401,11 +397,34 @@ def link_account(user_code, token, info):
         raise TuyaLocalError("Tuya did not return an access token.")
 
     save_account(account)
-    devices = fetch_devices(CloudSession(account, on_refresh=lambda a=account: save_account(a)))
+    return account
+
+
+def fetch_linked_devices(account=None):
+    """Fetch device metadata after login; callers may run this in a worker."""
+
+    account = account or read_account()
+
+    if not account:
+        raise TuyaLocalError("The Tuya account is not linked.")
+
+    return fetch_devices(CloudSession(account, on_refresh=lambda a=account: save_account(a)))
+
+
+def link_account(user_code, token, info):
+    """
+    Save the linked account and fetch its device list for the first time.
+
+    Kept as a synchronous convenience for callers and tests. The web
+    configuration flow uses save_linked_account() first and fetches devices
+    in the background so a slow device list cannot hold the QR confirmation
+    request open.
+    """
+
+    account = save_linked_account(user_code, info)
+    devices = fetch_linked_devices(account)
     save_devices(devices)
-
     return account, devices
-
 
 # ----------------------------------------------------------------------
 # Step 1b: signed calls to the device-sharing API, to list devices
