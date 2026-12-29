@@ -6,6 +6,12 @@ All relevant BRAIN changes are documented in this file.
 
 ## Unreleased
 
+## [2.8.5] - 2026-12-29
+
+### Fixed
+
+* **v2.8.4's fix for WinError 10048 was not enough: the same error could still happen between two different requests, not just within one device list.** BRAIN's web server handles each request on its own thread, so a background panel refresh and a "Dispositivos de la casa" / "Elegir dispositivos" fetch (or a command sent from the panel) could each start their own Tuya network scan at the same moment, still colliding on the same fixed UDP ports. All Tuya device-location scans (`locate`/`locate_all`) are now serialised with a lock, so only one ever runs at a time, whichever part of BRAIN asked for it.
+
 ## [2.8.4] - 2026-12-28
 
 ### Fixed

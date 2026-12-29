@@ -6,6 +6,12 @@ Todos los cambios relevantes de BRAIN se documentan en este archivo.
 
 ## Sin publicar
 
+## [2.8.5] - 2026-12-29
+
+### Arreglado
+
+* **El arreglo de la v2.8.4 para el WinError 10048 no era suficiente: el mismo error podía seguir pasando entre dos peticiones distintas, no solo dentro de una misma lista de dispositivos.** El servidor web de BRAIN atiende cada petición en su propio hilo, así que una actualización del panel en segundo plano y una consulta de «Dispositivos de la casa» / «Elegir dispositivos» (o una orden enviada desde el panel) podían arrancar cada una su propio escaneo de red Tuya al mismo tiempo, chocando igualmente en los mismos puertos UDP fijos. Todos los escaneos de localización de dispositivos Tuya (`locate`/`locate_all`) se serializan ahora con un bloqueo, de forma que solo se ejecuta uno a la vez, venga de donde venga dentro de BRAIN.
+
 ## [2.8.4] - 2026-12-28
 
 ### Arreglado

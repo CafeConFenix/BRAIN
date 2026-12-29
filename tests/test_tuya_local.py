@@ -484,6 +484,54 @@ class TestLocalControl(unittest.TestCase):
         self.assertEqual(values, {"switch_1": True})
         fake.find_device.assert_not_called()
 
+    def test_locate_calls_from_different_threads_never_overlap(self):
+        # The real bug report: BRAIN's web server runs each request on its
+        # own thread (a background panel refresh, a settings dialog, a
+        # command sent from the panel...). Two threads both scanning at the
+        # same time - not just one after another in the same loop - is what
+        # actually triggers WinError 10048 on Windows. _SCAN_LOCK must
+        # serialise locate()/locate_all() across threads, not just within
+        # one of them.
+        import threading
+        import time as time_module
+
+        in_flight = []
+        overlapped = []
+        lock = threading.Lock()  # guards the two lists above, not the code under test
+
+        def slow_find_device(dev_id=None, address=None):
+            with lock:
+                in_flight.append(dev_id)
+                if len(in_flight) > 1:
+                    overlapped.append(tuple(in_flight))
+            time_module.sleep(0.05)
+            with lock:
+                in_flight.remove(dev_id)
+            return {"ip": "192.168.1.20", "version": 3.3}
+
+        fake = mock.Mock()
+        fake.find_device = mock.Mock(side_effect=slow_find_device)
+        other_device = dict(self.device, id="dev2")
+
+        with mock.patch.dict(sys.modules, {"tinytuya": fake}):
+            barrier = threading.Barrier(2)
+
+            def worker(device):
+                barrier.wait(timeout=2)
+                tuya_local.locate(device)
+
+            threads = [
+                threading.Thread(target=worker, args=(self.device,)),
+                threading.Thread(target=worker, args=(other_device,)),
+            ]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join(timeout=2)
+
+        self.assertEqual(overlapped, [])
+        self.assertEqual(fake.find_device.call_count, 2)
+
 
 @unittest.skipUnless(_has_cryptography(), "needs the real `cryptography` package (optional, see requirements.txt)")
 class TestRealAesGcmRoundTrip(unittest.TestCase):

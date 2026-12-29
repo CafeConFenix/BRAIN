@@ -77,12 +77,23 @@ import hmac
 import json
 import os
 import random
+import threading
 import time
 import uuid
 from pathlib import Path
 from urllib import error, parse, request as urlrequest
 
 from brain.core.config import Config
+
+# Both locate() and locate_all() listen for UDP broadcasts on fixed ports
+# (6666, 6667, 7000). BRAIN's web server handles requests on several
+# threads at once (the panel polling in the background, a settings dialog
+# fetching the device list, a command sent from the panel...), and two of
+# those binding the same port at the same time fails on Windows with
+# WinError 10048 ("only one usage of each socket address is normally
+# permitted"). This lock makes sure only one such scan runs at a time;
+# everyone else just waits their turn instead of colliding.
+_SCAN_LOCK = threading.Lock()
 
 TIMEOUT = 12
 
@@ -532,12 +543,15 @@ def locate(device):
     closes a fresh UDP listening socket on fixed ports every time, and on
     Windows that can fail with WinError 10048 ("only one usage of each
     socket address is normally permitted") if the previous socket has not
-    been fully released yet.
+    been fully released yet. See _SCAN_LOCK above for why this also needs
+    to be serialised against locate_all() and against itself, not just
+    avoided within a single loop.
     """
 
     import tinytuya
 
-    found = tinytuya.find_device(dev_id=device["id"])
+    with _SCAN_LOCK:
+        found = tinytuya.find_device(dev_id=device["id"])
 
     if found.get("ip"):
         return found["ip"], found.get("version")
@@ -563,7 +577,8 @@ def locate_all(device_ids):
     from tinytuya import scanner
 
     try:
-        found = scanner.devices(verbose=False, poll=False, forcescan=False, byID=True, wantids=ids)
+        with _SCAN_LOCK:
+            found = scanner.devices(verbose=False, poll=False, forcescan=False, byID=True, wantids=ids)
     except Exception as error:
         raise TuyaLocalError(str(error))
 
