@@ -8,7 +8,7 @@ Todos los cambios relevantes de BRAIN se documentan en este archivo.
 
 ### Arreglado
 
-* **El acceso de Tuya por QR podía parecer bloqueado después de escanearlo.** Las consultas del navegador ahora se ejecutan una detrás de otra, el servidor impide que dos peticiones consuman el mismo QR simultáneamente y se muestra el código/mensaje original de Tuya mientras espera. Si Tuya confirma la cuenta pero falla la descarga independiente de dispositivos, BRAIN conserva el acceso correcto e informa del problema de descarga en vez de pedir otro QR.
+* **El acceso de Tuya por QR podía parecer bloqueado después de escanearlo.** Las consultas del navegador ahora se ejecutan una detrás de otra, el servidor impide que dos peticiones consuman el mismo QR simultáneamente y se muestra el código/mensaje original de Tuya mientras espera. En cuanto Tuya confirma, BRAIN guarda la cuenta y descarga casas/dispositivos en segundo plano, de modo que una lista lenta no bloquea la confirmación del QR; los fallos se muestran aparte sin pedir otro escaneo.
 * **BRAIN podía no encontrar dispositivos Tuya o repetir escaneos largos.** Ahora utiliza directamente la IP guardada cuando el escaneo conjunto no oye un dispositivo y prueba las versiones locales compatibles sin iniciar otro escaneo de red. Así evita lanzar otro escaneo completo por cada dispositivo ausente.
 * **El lanzador de Windows abría una ventana independiente sin pestañas.** La interfaz se abre ahora en el navegador habitual; el icono de bandeja puede volver a abrirla y, si BRAIN ya está ejecutándose, se reutiliza el servidor existente en lugar de arrancar una copia duplicada.
 
