@@ -449,6 +449,7 @@ class TestLocalControl(unittest.TestCase):
         self.assertEqual(located, {"dev1": ("192.168.1.20", 3.3), "dev2": ("192.168.1.21", 3.4)})
         fake.scanner.devices.assert_called_once()
         self.assertEqual(fake.scanner.devices.call_args.kwargs["wantids"], ("dev1", "dev2"))
+        self.assertEqual(fake.scanner.devices.call_args.kwargs["scantime"], 5)
 
     def test_locate_all_with_no_ids_does_not_scan(self):
         fake = mock.Mock()
