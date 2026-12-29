@@ -219,6 +219,8 @@ class TestTuyaConfig(CaseWeb):
         import brain.web.config as c
 
         c._pending_qr.clear()
+        with c._tuya_sync_lock:
+            c._tuya_device_sync.update(running=False, error="", devices=0)
         self.addCleanup(c._pending_qr.clear)
 
     def test_state_reports_not_linked_by_default(self):
@@ -269,6 +271,40 @@ class TestTuyaConfig(CaseWeb):
         self.assertEqual(r["devices"], 2)
         save.assert_called_once_with("abc", info)
         sync.assert_called_once_with(account)
+
+    def test_tuya_device_sync_worker_saves_devices_and_finishes(self):
+        import brain.web.config as c
+
+        account = {"access_token": "access"}
+        with c._tuya_sync_lock:
+            c._tuya_sync_generation += 1
+            generation = c._tuya_sync_generation
+            c._tuya_device_sync.update(running=True, error="", devices=0)
+
+        with mock.patch.object(c.tuya_local, "fetch_linked_devices", return_value=[{"id": "d1"}]), \
+             mock.patch.object(c.tuya_local, "save_devices") as save, \
+             mock.patch.object(c.tuya_local, "linked", return_value=True):
+            c._fetch_tuya_devices(account, generation)
+
+        save.assert_called_once_with([{"id": "d1"}])
+        self.assertFalse(c._tuya_device_sync["running"])
+        self.assertEqual(c._tuya_device_sync["devices"], 1)
+        self.assertEqual(c._tuya_device_sync["error"], "")
+
+    def test_tuya_device_sync_worker_reports_fetch_errors(self):
+        import brain.web.config as c
+
+        account = {"access_token": "access"}
+        with c._tuya_sync_lock:
+            c._tuya_sync_generation += 1
+            generation = c._tuya_sync_generation
+            c._tuya_device_sync.update(running=True, error="", devices=0)
+
+        with mock.patch.object(c.tuya_local, "fetch_linked_devices", side_effect=TuyaLocalError("Tuya unavailable")):
+            c._fetch_tuya_devices(account, generation)
+
+        self.assertFalse(c._tuya_device_sync["running"])
+        self.assertEqual(c._tuya_device_sync["error"], "Tuya unavailable")
 
     def test_poll_without_a_pending_qr_fails(self):
         self.assertEqual(self.ask("POST", "/api/config/tuya/poll", {})[0], 400)
