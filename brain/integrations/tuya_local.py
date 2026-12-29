@@ -685,6 +685,7 @@ def locate_all(devices):
         if gateway_id in ids and result.get("ip")
     }
 
+
 def _device_client(device, ip, version):
     import tinytuya
 
