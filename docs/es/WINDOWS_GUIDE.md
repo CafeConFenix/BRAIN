@@ -17,12 +17,11 @@ El instalador mide tu PC (memoria, tarjeta gráfica NVIDIA y espacio en disco) y
 
 Haz doble clic en el icono **BRAIN** del escritorio (o del menú Inicio).
 
-* BRAIN se abre en **su propia ventana**, sin pestañas y sin depender de Brave u otro navegador (usa Microsoft Edge, que ya viene con Windows, o Chrome si lo prefieres).
-* Junto al reloj de Windows aparece el **icono de BRAIN** (si no lo ves, pulsa la flechita ^ de la barra de tareas). Si cierras la ventana, BRAIN **sigue funcionando** y los avisos siguen sonando. Haz clic en el icono para volver a abrirla.
-* Clic derecho en el icono: *Abrir BRAIN*, *Silenciar / activar avisos*, *Arrancar con Windows (sí / no)* y *Salir de BRAIN* (esta opción sí lo cierra del todo).
-* Para cerrarlo del todo hay tres formas: clic derecho en el icono → *Salir de BRAIN*; el engranaje de Ajustes → *Cerrar BRAIN del todo*; o doble clic en `CERRAR_BRAIN.bat`.
-* Si abres BRAIN dos veces no pasa nada: solo se enseña la ventana que ya estaba abierta.
-* Si prefieres el navegador de siempre, usa `INICIAR_NAVEGADOR.bat` (en <http://127.0.0.1:8765>).
+* BRAIN se abre en una **pestaña nueva de tu navegador habitual**. Ya no aparece en una ventana independiente sin pestañas.
+* Junto al reloj de Windows aparece el **icono de BRAIN** (si no lo ves, pulsa la flechita ^ de la barra de tareas). Cerrar la pestaña no detiene BRAIN: sigue en la bandeja y los avisos continúan sonando. Pulsa el icono → *Abrir BRAIN* para abrir otra pestaña.
+* Clic derecho en el icono: *Abrir BRAIN*, *Silenciar / activar avisos*, *Arrancar con Windows (sí / no)* y *Salir de BRAIN*.
+* Para cerrar BRAIN del todo, usa el menú del icono → *Salir de BRAIN*, Ajustes → *Cerrar BRAIN del todo*, o haz doble clic en `CERRAR_BRAIN.bat`.
+* Si BRAIN ya está abierto, al iniciarlo otra vez se reutiliza el mismo servidor y se abre otra pestaña, sin arrancar una segunda copia.
 
 ### Sonidos de los avisos
 
