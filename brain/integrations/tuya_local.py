@@ -626,26 +626,49 @@ def locate(device):
     return device.get("ip") or None, None
 
 
-def locate_all(device_ids):
+def locate_all(devices):
     """
-    Current (ip, version) of several linked devices, from a single UDP
-    scan - see locate()'s docstring for why this matters instead of
-    calling locate() once per device.
+    Locate several linked devices in one TinyTuya scan.
 
-    Returns {device_id: (ip, version)}; a device_id that is not in the
-    result simply was not heard from during the scan.
+    devices may contain the saved Tuya device records (preferred) or
+    bare device IDs for backwards compatibility. Passing saved IPs and
+    local keys lets TinyTuya poll devices that do not broadcast UDP
+    announcements - a common situation with some Wi-Fi access points,
+    VLANs and newer Tuya firmware.
+
+    Returns {device_id: (ip, version)}. Missing devices are deliberately
+    omitted; callers should use a saved IP if one is available and must
+    not start a second scan for each missing device.
     """
-
-    ids = tuple(dict.fromkeys(device_ids))  # de-duplicated, order kept
+    records = list(devices)
+    ids = tuple(dict.fromkeys(
+        str(item.get("id", "")).strip() if isinstance(item, dict) else str(item).strip()
+        for item in records
+    ))
+    ids = tuple(device_id for device_id in ids if device_id)
 
     if not ids:
         return {}
+
+    configured = [
+        {"id": str(item["id"]), "key": str(item["local_key"]), "ip": str(item["ip"])}
+        for item in records
+        if isinstance(item, dict) and item.get("id") and item.get("local_key") and item.get("ip")
+    ]
 
     from tinytuya import scanner
 
     try:
         found = _scan_with_timeout(
-            lambda: scanner.devices(verbose=False, poll=False, forcescan=False, byID=True, wantids=ids)
+            lambda: scanner.devices(
+                verbose=False,
+                poll=True,
+                forcescan=False,
+                byID=True,
+                wantids=ids,
+                tuyadevices=configured,
+                poll_configured=bool(configured),
+            )
         )
     except TuyaLocalError:
         raise
@@ -657,7 +680,6 @@ def locate_all(device_ids):
         for gateway_id, result in found.items()
         if gateway_id in ids and result.get("ip")
     }
-
 
 def _device_client(device, ip, version):
     import tinytuya
