@@ -153,6 +153,14 @@ class TestQRLogin(unittest.TestCase):
 
         self.assertEqual(result, {"done": False})
 
+    def test_poll_qr_exposes_tuya_error_details(self):
+        with mock.patch.object(
+            tuya_local, "_http_json", return_value={"success": False, "code": 1001, "msg": "QR not confirmed"}
+        ):
+            result = tuya_local.poll_qr("TOK123", "abc")
+
+        self.assertEqual(result, {"done": False, "code": 1001, "message": "QR not confirmed"})
+
     def test_poll_qr_success(self):
         payload = {"success": True, "t": 1000, "result": {"access_token": "tok", "uid": "u1"}}
 
