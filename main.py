@@ -211,6 +211,28 @@ def main(arguments=None):
         if code is not None:
             return code
 
+    # Reuse an existing local server before constructing another Brain
+    # instance or starting a second scheduler. This covers both the tray
+    # launcher and the browser-only launcher.
+    web_mode = not any((
+        options.desktop,
+        options.console,
+        options.close,
+        options.diagnose,
+        options.upgrade_model,
+        options.configure_smart_home,
+        options.configure_energy,
+    ))
+    if web_mode or options.desktop:
+        from brain.desktop import instance
+        import webbrowser
+
+        running = instance.port_running()
+        if running:
+            if not options.background and not instance.ask_show(running):
+                webbrowser.open(f"http://127.0.0.1:{running}", new=2)
+            return 0
+
     from brain.cli import console_chat, configure_smart_home, configure_energy, diagnose, upgrade_model, prepare_ai
     from brain.core import Brain
     from brain.core.config import Config
@@ -259,18 +281,7 @@ def main(arguments=None):
 
         return 0
 
-    from brain.desktop import instance
     from brain.web.server import serve
-    import webbrowser
-
-    running = instance.port_running()
-    if running:
-        # Reuse the server started by Windows autostart or another launcher.
-        # Desktop mode exposes a show action; plain web mode may not, so the
-        # direct URL fallback covers both.
-        if not instance.ask_show(running):
-            webbrowser.open(f"http://127.0.0.1:{running}", new=2)
-        return 0
 
     ready, message = prepare_ai(brain, interactive=False)
 
