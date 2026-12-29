@@ -60,7 +60,7 @@ jobs:
       - name: Verify installer and create SHA-256 checksum
         shell: pwsh
         env:
-          RELEASE_VERSION: ${{ inputs.version }}
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
         run: |
           $installer = "instalbrain ($env:RELEASE_VERSION).exe"
           if (-not (Test-Path $installer)) { throw "Installer not found: $installer" }
