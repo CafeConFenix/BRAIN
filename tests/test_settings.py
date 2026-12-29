@@ -7,6 +7,7 @@ from unittest import mock
 
 from brain.core.config import Config
 from brain.integrations.home_assistant import save_config
+from brain.integrations.tuya_local import TuyaLocalError
 from brain.modules.energy import read_energy_sensors
 from brain.web.access import Access
 from brain.web.server import create_handler
