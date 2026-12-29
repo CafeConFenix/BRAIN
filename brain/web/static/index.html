@@ -2205,8 +2205,8 @@ function estadoPaso(id, texto, tipo) { const e = $(id); e.textContent = texto ||
 /* Lista de dispositivos con casillas, por habitación. Devuelve funciones para leerla y filtrarla. */
 function selectorDispositivos(caja, r) {
   vaciar(caja);
-  if (!r.connected) { caja.appendChild(el("p", "vacio", T("Primero conecta Home Assistant."))); return null; }
-  if (!r.total) { caja.appendChild(el("p", "vacio", T("Home Assistant todavía no tiene luces, enchufes ni persianas."))); return null; }
+  if (!r.connected) { caja.appendChild(el("p", "vacio", T("Primero conecta Home Assistant o vincula tu cuenta de Tuya/Smart Life."))); return null; }
+  if (!r.total) { caja.appendChild(el("p", "vacio", T("No se han encontrado dispositivos compatibles en Home Assistant ni en Tuya/Smart Life."))); return null; }
 
   const barra = el("div", "barra-sel");
   const busca = el("input", "campo-busca"); busca.type = "search"; busca.placeholder = T("Buscar dispositivo o habitación"); busca.setAttribute("aria-label", T("Buscar"));
