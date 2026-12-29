@@ -6,6 +6,16 @@ Todos los cambios relevantes de BRAIN se documentan en este archivo.
 
 ## Sin publicar
 
+## [2.8.6] - 2026-12-29
+
+### Arreglado
+
+* **«Dispositivos de la casa» (y «Elegir dispositivos») podía quedarse para siempre en «Cargando dispositivos…» con Tuya/Smart Life vinculado.** Localizar un dispositivo es un escaneo de red UDP sin ningún límite de tiempo propio; en algunas redes (un cortafuegos que descarta la difusión en silencio, ningún dispositivo que responda…) podía simplemente no terminar nunca, y nada en BRAIN imponía un límite, así que la página esperaba indefinidamente sin mostrar jamás ningún error. `locate()`/`locate_all()` se rinden ahora a los 20 segundos (la propia ventana de escaneo de tinytuya es normalmente de 18s, así que esto no debería afectar a un escaneo que funciona) e informan de un error claro en vez de quedarse colgados; un segundo escaneo que tiene que esperar a uno ya en curso también se rinde a los 25 segundos en vez de esperar potencialmente para siempre. El motivo real de que un escaneo no termine (si esto sigue pasando) se escribe también ahora en `errors.log`.
+
+### Limitaciones conocidas
+
+* Esto no arregla el motivo de que un escaneo pueda quedarse colgado en primer lugar (lo más probable es que sea una condición de red/cortafuegos propia del ordenador donde pasa) - lo que hace es asegurar que ya no pueda congelar la página mientras se investiga esa causa de fondo. Si sigue agotando el tiempo, revisa `errors.log` justo después de que pase, y comprueba que los dispositivos Tuya/Smart Life están encendidos y en la misma red Wi-Fi que el ordenador donde corre BRAIN.
+
 ## [2.8.5] - 2026-12-29
 
 ### Arreglado

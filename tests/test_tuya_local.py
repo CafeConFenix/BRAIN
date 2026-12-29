@@ -17,6 +17,7 @@ assertions when pywebview is absent.
 """
 
 import sys
+import time
 import types
 import unittest
 from unittest import mock
@@ -531,6 +532,75 @@ class TestLocalControl(unittest.TestCase):
 
         self.assertEqual(overlapped, [])
         self.assertEqual(fake.find_device.call_count, 2)
+
+    def test_locate_gives_up_with_a_clear_error_instead_of_hanging_forever(self):
+        # The reported symptom: "Dispositivos de la casa" got stuck forever
+        # on "Loading devices...". Whatever the underlying network cause
+        # (no device responds, a firewall drops the broadcast silently...),
+        # a single stuck scan must never be able to hang the request.
+        import threading
+
+        never_returns = threading.Event()
+
+        def hangs_forever(dev_id=None, address=None):
+            never_returns.wait()  # only unblocks if the test itself sets it
+            return {"ip": "192.168.1.20", "version": 3.3}
+
+        fake = mock.Mock()
+        fake.find_device = mock.Mock(side_effect=hangs_forever)
+
+        with mock.patch.dict(sys.modules, {"tinytuya": fake}), \
+             mock.patch.object(tuya_local, "_SCAN_TIMEOUT", 0.2), \
+             mock.patch.object(tuya_local, "_SCAN_LOCK_TIMEOUT", 1):
+            with self.assertRaises(TuyaLocalError):
+                tuya_local.locate(self.device)
+
+        never_returns.set()  # let the abandoned background thread finish, don't leak it
+
+    def test_locate_all_gives_up_with_a_clear_error_instead_of_hanging_forever(self):
+        import threading
+
+        never_returns = threading.Event()
+
+        def hangs_forever(**kwargs):
+            never_returns.wait()
+            return {}
+
+        fake = mock.Mock()
+        fake.scanner.devices = mock.Mock(side_effect=hangs_forever)
+
+        with mock.patch.dict(sys.modules, {"tinytuya": fake}), \
+             mock.patch.object(tuya_local, "_SCAN_TIMEOUT", 0.2), \
+             mock.patch.object(tuya_local, "_SCAN_LOCK_TIMEOUT", 1):
+            with self.assertRaises(TuyaLocalError):
+                tuya_local.locate_all(["dev1"])
+
+        never_returns.set()
+
+    def test_a_second_scan_does_not_wait_forever_for_a_stuck_first_one(self):
+        import threading
+
+        never_returns = threading.Event()
+
+        def hangs_forever(**kwargs):
+            never_returns.wait()
+            return {"ip": "192.168.1.20", "version": 3.3}
+
+        fake = mock.Mock()
+        fake.find_device = mock.Mock(side_effect=hangs_forever)
+
+        with mock.patch.dict(sys.modules, {"tinytuya": fake}), \
+             mock.patch.object(tuya_local, "_SCAN_TIMEOUT", 60), \
+             mock.patch.object(tuya_local, "_SCAN_LOCK_TIMEOUT", 0.2):
+            stuck = threading.Thread(target=lambda: tuya_local.locate(self.device), daemon=True)
+            stuck.start()
+            time.sleep(0.05)  # give the first call time to grab the lock
+
+            with self.assertRaises(TuyaLocalError):
+                tuya_local.locate(dict(self.device, id="dev2"))
+
+        never_returns.set()
+        stuck.join(timeout=2)
 
 
 @unittest.skipUnless(_has_cryptography(), "needs the real `cryptography` package (optional, see requirements.txt)")

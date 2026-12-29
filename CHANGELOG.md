@@ -6,6 +6,16 @@ All relevant BRAIN changes are documented in this file.
 
 ## Unreleased
 
+## [2.8.6] - 2026-12-29
+
+### Fixed
+
+* **"Dispositivos de la casa" (and "Elegir dispositivos") could get stuck forever on "Loading devices..." with Tuya/Smart Life linked.** Locating a device is a UDP network scan with no hard deadline of its own; on some networks (a firewall silently dropping the broadcast, no device answering, ...) it could simply never return, and nothing in BRAIN enforced a limit, so the page waited indefinitely with no error ever shown. `locate()`/`locate_all()` now give up after 20 seconds (tinytuya's own scan window is normally 18s, so this should not affect a working scan) and report a clear error instead of hanging; a second scan that has to wait for one already in progress also gives up after 25 seconds rather than potentially forever. The real reason a scan does not finish (if this keeps happening) is now also written to `errors.log`.
+
+### Known limitations
+
+* This does not fix *why* a scan might hang in the first place (most likely a network/firewall condition specific to the computer it happens on) - it makes sure it can no longer freeze the page while that underlying cause is tracked down. If it keeps timing out, check `errors.log` after it happens and that the Tuya/Smart Life devices are powered on and on the same Wi-Fi network as the computer running BRAIN.
+
 ## [2.8.5] - 2026-12-29
 
 ### Fixed

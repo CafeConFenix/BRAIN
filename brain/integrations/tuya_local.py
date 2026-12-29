@@ -83,6 +83,7 @@ import uuid
 from pathlib import Path
 from urllib import error, parse, request as urlrequest
 
+from brain.core import logger
 from brain.core.config import Config
 
 # Both locate() and locate_all() listen for UDP broadcasts on fixed ports
@@ -94,6 +95,69 @@ from brain.core.config import Config
 # permitted"). This lock makes sure only one such scan runs at a time;
 # everyone else just waits their turn instead of colliding.
 _SCAN_LOCK = threading.Lock()
+
+# How long one scan is allowed to run, and how long a second request is
+# willing to wait for a scan already in progress, before giving up and
+# reporting a clear error instead of leaving the page stuck on "Loading
+# devices...". tinytuya normally finishes well within this (its own
+# default listening window is 18 seconds), but a network with no
+# responding devices, a firewall silently dropping the broadcast, or some
+# other OS-level quirk should never be able to hang the whole page forever.
+_SCAN_TIMEOUT = 20
+_SCAN_LOCK_TIMEOUT = 25
+
+
+def _scan_with_timeout(call):
+    """
+    Runs `call` (a zero-argument function doing the actual tinytuya network
+    scan) with two safety nets, on top of _SCAN_LOCK's serialising:
+    - waiting for another scan already in progress gives up after
+      _SCAN_LOCK_TIMEOUT seconds instead of potentially forever;
+    - the scan itself runs on its own thread with a _SCAN_TIMEOUT-second
+      deadline, so if tinytuya's own network code hangs (no device
+      responds, a firewall drops the packets silently, ...) the caller
+      still gets a clear error instead of waiting indefinitely.
+
+    A scan that is abandoned this way keeps running in the background
+    (it cannot be killed from here) and its socket may still be bound for
+    a little longer - a retry shortly after a timeout can therefore still
+    fail with WinError 10048 on Windows. This is a deliberate trade-off:
+    a rare leftover error beats the page hanging forever every time.
+    """
+
+    if not _SCAN_LOCK.acquire(timeout=_SCAN_LOCK_TIMEOUT):
+        raise TuyaLocalError("Another Tuya/Smart Life scan is already running; try again in a moment.")
+
+    outcome = {}
+
+    def runner():
+        try:
+            outcome["value"] = call()
+        except Exception as error:  # surfaced to the caller below, not swallowed
+            outcome["error"] = error
+        finally:
+            outcome["done"] = True
+
+    thread = threading.Thread(target=runner, daemon=True)
+
+    try:
+        thread.start()
+        thread.join(_SCAN_TIMEOUT)
+
+        if not outcome.get("done"):
+            logger.error(f"Tuya/Smart Life scan did not finish within {_SCAN_TIMEOUT}s; giving up for now.")
+            raise TuyaLocalError(
+                "The Tuya/Smart Life scan is taking too long. Check that the plugs/bulbs are on and on the "
+                "same Wi-Fi as this computer, and try again."
+            )
+    finally:
+        _SCAN_LOCK.release()
+
+    if "error" in outcome:
+        error = outcome["error"]
+        raise error if isinstance(error, TuyaLocalError) else TuyaLocalError(str(error))
+
+    return outcome["value"]
 
 TIMEOUT = 12
 
@@ -543,15 +607,14 @@ def locate(device):
     closes a fresh UDP listening socket on fixed ports every time, and on
     Windows that can fail with WinError 10048 ("only one usage of each
     socket address is normally permitted") if the previous socket has not
-    been fully released yet. See _SCAN_LOCK above for why this also needs
-    to be serialised against locate_all() and against itself, not just
-    avoided within a single loop.
+    been fully released yet. See _scan_with_timeout()'s docstring for why
+    this also needs to be serialised (and bounded) against locate_all()
+    and against itself, not just avoided within a single loop.
     """
 
     import tinytuya
 
-    with _SCAN_LOCK:
-        found = tinytuya.find_device(dev_id=device["id"])
+    found = _scan_with_timeout(lambda: tinytuya.find_device(dev_id=device["id"]))
 
     if found.get("ip"):
         return found["ip"], found.get("version")
@@ -577,8 +640,11 @@ def locate_all(device_ids):
     from tinytuya import scanner
 
     try:
-        with _SCAN_LOCK:
-            found = scanner.devices(verbose=False, poll=False, forcescan=False, byID=True, wantids=ids)
+        found = _scan_with_timeout(
+            lambda: scanner.devices(verbose=False, poll=False, forcescan=False, byID=True, wantids=ids)
+        )
+    except TuyaLocalError:
+        raise
     except Exception as error:
         raise TuyaLocalError(str(error))
 
