@@ -9,7 +9,7 @@ All relevant BRAIN changes are documented in this file.
 ### Fixed
 
 * **Tuya QR login could appear stuck after scanning.** Browser polling now runs sequentially instead of overlapping, the backend prevents two requests from consuming the same QR token at once, and the original Tuya response code/message is shown while waiting. If Tuya confirms the account but the separate device-list fetch fails, BRAIN keeps the successful login and reports the device-fetch problem instead of asking for another QR scan.
-* **Tuya devices could be missed or cause repeated long scans.** BRAIN now passes saved device IPs and local keys to TinyTuya's configured-IP polling, and uses the saved IP directly when a batch scan does not hear a device. This avoids starting another full UDP scan for every missing device.
+* **Tuya devices could be missed or cause repeated long scans.** BRAIN now uses a saved device IP directly when a batch scan does not hear a device, trying its supported local protocol versions without starting another network scan. This avoids starting another full UDP scan for every missing device.
 * **The Windows launcher opened a separate, tab-less window.** The interface now opens in the regular browser; the tray icon can reopen it, and starting BRAIN again reuses the already-running server rather than launching a duplicate.
 
 
