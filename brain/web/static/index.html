@@ -2585,8 +2585,8 @@ async function sondearTuya() {
 
 $("tuyaGenerarQR").onclick = async () => {
   const b = $("tuyaGenerarQR"); b.disabled = true;
+  if (tuyaPollBusy) { aviso("Tuya todavía está procesando la comprobación anterior."); b.disabled = false; return; }
   pararSondeoTuya();
-  tuyaPollBusy = false;
   try {
     const r = await enviarJSON("/api/config/tuya/qr", { user_code: $("tuyaUserCode").value });
     $("tuyaQRImagen").innerHTML = r.qr_svg;
