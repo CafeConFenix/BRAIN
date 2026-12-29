@@ -266,6 +266,34 @@ class TestTuyaCatalog(CaseTuyaLocal):
     def test_connected_without_home_assistant(self):
         self.assertTrue(self.dom.connected())
 
+    def test_device_selector_lists_tuya_devices_without_home_assistant(self):
+        # Same data contract consumed by /api/config/devices and the picker dialog.
+        result = self.dom.configurable_devices()
+        devices = {d["entity"]: d for group in result["groups"] for d in group["devices"]}
+
+        self.assertEqual(result["total"], 2)
+        self.assertTrue(devices["tuya.plug1"]["visible"])
+        self.assertTrue(devices["tuya.bulb1"]["visible"])
+
+        self.dom.save_hidden(["tuya.plug1"])
+        result = self.dom.configurable_devices()
+        devices = {d["entity"]: d for group in result["groups"] for d in group["devices"]}
+        self.assertFalse(devices["tuya.plug1"]["visible"])
+        self.assertTrue(devices["tuya.bulb1"]["visible"])
+
+    def test_power_strip_category_pc_is_available_in_device_selector(self):
+        FakeTinyTuyaDevice.by_id["strip1"] = {"1": False}
+        tuya_local.save_devices(tuya_local.read_devices() + [{
+            "id": "strip1", "name": "Power strip", "local_key": "key3", "category": "pc",
+            "ip": "192.168.1.52", "dp_codes": {"1": "switch_1"},
+        }])
+        self.dom.forget_catalog()
+
+        result = self.dom.configurable_devices()
+        devices = {d["entity"]: d for group in result["groups"] for d in group["devices"]}
+        self.assertIn("tuya.strip1", devices)
+        self.assertEqual(devices["tuya.strip1"]["kind"], "switch")
+
     def test_tuya_devices_appear_in_the_panel(self):
         panel = self.dom.panel()
         names = {d["name"]: d for group in panel["groups"] for d in group["devices"]}
