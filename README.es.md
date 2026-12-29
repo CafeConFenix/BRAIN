@@ -29,7 +29,7 @@ También puedes ejecutar CREAR_SETUP.bat para construir un instalador gráfico. 
 
 ## Linux y macOS
 
-El núcleo funciona con Python y la biblioteca estándar. La ventana de escritorio, el icono de bandeja y los instaladores BAT son específicos de Windows.
+El núcleo funciona con Python y la biblioteca estándar. La interfaz se abre en una pestaña del navegador; el icono de bandeja y los instaladores BAT son específicos de Windows.
 
 ### Con Python
 
