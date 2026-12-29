@@ -319,7 +319,7 @@ class Ollama:
                     )
                 )
         else:
-            # First the model "UPGRADE_AI.bat" chose (if still installed).
+            # First the model "MEJORAR_IA.bat" chose (if still installed).
             saved = read_saved_model()
 
             if saved:

@@ -46,7 +46,7 @@ class TestLiveReading(CaseEnergy):
         r = RealtimeEnergy().read()
 
         self.assertFalse(r["configured"])
-        self.assertIn("CONFIGURE_SMART_HOME", r["message"])
+        self.assertIn("Wizard: Home Assistant and energy", r["message"])
 
     def test_detects_sensors_by_itself_and_computes_consumption(self):
         r = RealtimeEnergy().read()

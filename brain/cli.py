@@ -205,7 +205,7 @@ def diagnose(brain):
 
         recommended = recommend_model(levels=levels)
         print(f"{t('Your computer')}    : {recommended['hardware'].summary()}")
-        print(t("Ideal model     : {0} (install it with UPGRADE_AI.bat)", recommended["label"]))
+        print(t("Ideal model     : {0} (install it with MEJORAR_IA.bat)", recommended["label"]))
     except Exception as error:
         print(t("Your computer    : I could not measure it ({0})", error))
 
@@ -233,7 +233,7 @@ def configure_energy(brain):
     ha = HomeAssistant()
 
     if not ha.configured:
-        print(t("You need to connect Home Assistant first: run CONFIGURE_SMART_HOME.bat."))
+        print(t("You need to connect Home Assistant first: run CONFIGURAR_DOMOTICA.bat."))
         return 1
 
     try:

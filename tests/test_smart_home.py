@@ -52,7 +52,7 @@ class TestClient(CaseSmartHome):
         with self.assertRaises(HomeAssistantError) as c:
             result.states()
 
-        self.assertIn("CONFIGURE_SMART_HOME", str(c.exception))
+        self.assertIn("Wizard: Home Assistant and energy", str(c.exception))
 
 
 class TestControl(CaseSmartHome):
@@ -174,7 +174,7 @@ class TestQueries(CaseSmartHome):
 
         r = self.execute("turn_on", device="kitchen light")
 
-        self.assertIn("CONFIGURE_SMART_HOME", r["error"])
+        self.assertIn("Wizard: Home Assistant and energy", r["error"])
 
 
 class TestWithAI(CaseSmartHome):

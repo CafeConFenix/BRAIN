@@ -6,6 +6,12 @@ Todos los cambios relevantes de BRAIN se documentan en este archivo.
 
 ## Sin publicar
 
+## [2.8.7] - 2026-12-29
+
+### Arreglado
+
+* **Varios mensajes de la aplicación apuntaban a archivos `.bat` que ya no existen, o al archivo equivocado.** `CONFIGURE_SMART_HOME.bat` y `CONFIGURE_ENERGY.bat` (nombres en inglés) se renombraron hace tiempo a `CONFIGURAR_DOMOTICA.bat` y `CONFIGURAR_ENERGIA.bat`, pero los mensajes mostrados cuando Home Assistant todavía no está conectado (en el panel «Dispositivos de la casa», en el panel «Energía ahora», y en cualquier error de domótica o energía que informe la IA de BRAIN) seguían nombrando los archivos antiguos, que ya no existen. Esos mensajes ahora señalan al asistente de Ajustes («Asistente: Home Assistant y energía») en vez de a un nombre de archivo, de modo que sigan siendo correctos aunque el archivo se vuelva a renombrar. Por separado, `main.py --diagnose` sugería instalar un modelo de IA mejor con un archivo llamado `UPGRADE_AI.bat`, que también se había renombrado hace tiempo a `MEJORAR_IA.bat` — solo la traducción al español tenía el nombre correcto; el mensaje en inglés ya coincide.
+
 ## [2.8.6] - 2026-12-29
 
 ### Arreglado

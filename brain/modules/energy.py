@@ -547,7 +547,7 @@ class RealtimeEnergy:
         if not ha.configured:
             return {
                 "configured": False,
-                "message": t("Connect Home Assistant first (CONFIGURE_SMART_HOME.bat) to see the inverter live."),
+                "message": t("Connect Home Assistant first (Settings \u2192 Wizard: Home Assistant and energy) to see the inverter live."),
             }
 
         try:
@@ -581,8 +581,9 @@ class RealtimeEnergy:
             return {
                 "configured": False,
                 "message": t(
-                    "I could not find the inverter in Home Assistant. Run CONFIGURE_ENERGY.bat to choose "
-                    "the sensors (the inverter has to show up in Home Assistant first)."
+                    "I could not find the inverter in Home Assistant. Open Settings and use "
+                    "\"Wizard: Home Assistant and energy\" to choose the sensors (the inverter has to show "
+                    "up in Home Assistant first)."
                 ),
             }
 

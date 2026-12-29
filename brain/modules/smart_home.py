@@ -517,7 +517,7 @@ class SmartHome(ModuleBase):
         """
 
         if not self.connected():
-            return [], {"error": t("The smart home is not connected yet. Run CONFIGURE_SMART_HOME.bat to connect BRAIN to Home Assistant.")}
+            return [], {"error": t("The smart home is not connected yet. Open Settings and use \"Wizard: Home Assistant and energy\" to connect BRAIN to Home Assistant.")}
 
         try:
             devices, plural = self.search(text, domains)

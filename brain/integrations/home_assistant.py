@@ -114,7 +114,7 @@ class HomeAssistant:
     def _req(self, method, path, data=None, text=False):
         if not self.configured:
             raise HomeAssistantError(
-                t("The smart home is not connected yet. Run CONFIGURE_SMART_HOME.bat to connect BRAIN to Home Assistant.")
+                t("The smart home is not connected yet. Open Settings and use \"Wizard: Home Assistant and energy\" to connect BRAIN to Home Assistant.")
             )
 
         body = None
@@ -139,7 +139,7 @@ class HomeAssistant:
         except error.HTTPError as e:
             if e.code == 401:
                 raise HomeAssistantError(
-                    t("Home Assistant rejected the access token. Create a new one and run CONFIGURE_SMART_HOME.bat.")
+                    t("Home Assistant rejected the access token. Create a new one in Settings \u2192 \"Wizard: Home Assistant and energy\".")
                 ) from e
 
             if e.code == 404:
