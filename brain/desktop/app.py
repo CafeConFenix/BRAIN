@@ -29,13 +29,16 @@ def execute(brain, port: int, background: bool = False) -> int:
 
         return 0
 
-    state = {"window": None, "with_tray": False}
+    state = {"window": None, "with_tray": False, "quitting": False}
     quit_app = threading.Event()
     lock = threading.Lock()
 
     def on_closing() -> bool:
-        # Returning False keeps BRAIN running with the window just hidden
-        # (reopened from the tray icon); True lets it really close.
+        # An explicit Quit must close even the hidden background WebView.
+        if state["quitting"]:
+            return True
+
+        # Returning False keeps BRAIN running with the window just hidden.
         has_icon = state["with_tray"] and tray.active()
 
         if has_icon and preferences.read()["background"]:
@@ -54,6 +57,12 @@ def execute(brain, port: int, background: bool = False) -> int:
         # alive when the tab is closed and can open a fresh tab on demand.
         with lock:
             webbrowser.open(url, new=2)
+
+    def quit_app_now() -> None:
+        state["quitting"] = True
+        quit_app.set()
+        if state["window"] is not None:
+            window.close(state["window"])
 
     def mute() -> None:
         notices = brain.modules.get("notices")
@@ -88,7 +97,7 @@ def execute(brain, port: int, background: bool = False) -> int:
             "mute": mute,
             "autostart": toggle_autostart,
             "background": toggle_background,
-            "quit": lambda: (quit_app.set(), window.close(state["window"])),
+            "quit": quit_app_now,
         },
         settings=settings,
     )
@@ -108,7 +117,7 @@ def execute(brain, port: int, background: bool = False) -> int:
 
         if sig is not None:
             try:
-                signal.signal(sig, lambda *_: (quit_app.set(), window.close(state["window"])))
+                signal.signal(sig, lambda *_: quit_app_now())
             except (ValueError, OSError):
                 pass  # only works from the main thread
 
@@ -135,7 +144,8 @@ def execute(brain, port: int, background: bool = False) -> int:
     finally:
         # First the icon (hidden gracefully), then the window, then the server.
         tray.stop()
-        window.close(state["window"])
+        if state["window"] is not None:
+            window.close(state["window"])
         server.shutdown()
         server.server_close()
         instance.forget()
