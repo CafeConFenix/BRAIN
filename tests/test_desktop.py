@@ -245,8 +245,9 @@ class TestPackage(unittest.TestCase):
 
     def test_default_launcher_opens_a_browser_tab(self):
         launcher = (ROOT / "INICIAR.bat").read_text(encoding="utf-8")
-        self.assertIn("main.py --web", launcher)
-        self.assertNotIn("main.py --desktop", launcher)
+        self.assertIn("main.py --desktop", launcher)
+        app = (ROOT / "brain" / "desktop" / "app.py").read_text(encoding="utf-8")
+        self.assertIn("webbrowser.open(url, new=2)", app)
 
     def test_scripts_de_windows(self):
         for path in ("instalador/crear_setup.ps1", "instalador/preparar_ollama.ps1", "scripts/instalar.ps1", "CREAR_SETUP.bat", "CONFIGURAR_ACCESO.bat", "INICIAR.bat", "INICIAR_NAVEGADOR.bat", "CERRAR_BRAIN.bat"):
