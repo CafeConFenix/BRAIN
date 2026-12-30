@@ -8,7 +8,8 @@ DEFAULTS = {
 
 
 def read() -> dict:
-    saved = DataManager().read("", "desktop")
+    manager = DataManager()
+    saved = manager.read("", "desktop")
     data = dict(DEFAULTS)
     if isinstance(saved, dict):
         for key in DEFAULTS:
@@ -18,10 +19,17 @@ def read() -> dict:
 
 
 def save(**changes) -> dict:
-    data = read()
-    for key, value in changes.items():
-        if key in DEFAULTS:
-            data[key] = bool(value)
-    # Surface disk/permission errors instead of reporting a false success.
-    DataManager().save("", "desktop", data)
+    manager = DataManager()
+    with manager.lock("desktop"):
+        saved = manager.read("", "desktop")
+        data = dict(DEFAULTS)
+        if isinstance(saved, dict):
+            for key in DEFAULTS:
+                if isinstance(saved.get(key), bool):
+                    data[key] = saved[key]
+        for key, value in changes.items():
+            if key in DEFAULTS:
+                data[key] = bool(value)
+        # Surface disk/permission errors instead of reporting a false success.
+        manager.save("", "desktop", data)
     return data
