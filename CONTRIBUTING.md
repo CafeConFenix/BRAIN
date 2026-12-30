@@ -17,7 +17,7 @@ The test suite uses a fake Ollama and a fake Home Assistant, so you do not need 
 - One change per pull request, with tests. All tests must pass.
 - Code, comments, identifiers and documentation are in **English**. User-visible text goes through the translation catalogs in `brain/locales/` (English is the reference; `es.json` must have the same keys, a test checks it).
 - New tools go in `brain/tools/builtin/` and new modules in `brain/modules/`; both are discovered automatically.
-- Windows `.bat` files must use CRLF line endings and `.ps1` files must be ASCII (tests enforce both).
+- Windows PowerShell installer scripts must use CRLF line endings and remain ASCII-compatible with Windows PowerShell 5 (tests enforce both).
 
 ## Adding a language
 
