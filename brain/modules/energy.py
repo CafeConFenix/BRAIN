@@ -51,24 +51,23 @@ class Energy(ModuleBase):
     def set_cheap_hours(self, since=None, until=None, price=None):
         """Cheap period (off-peak): for example 00:00 to 08:00 at 0.08 EUR/kWh. With empty since/until it is removed."""
 
-        data = self.data.read_module(self.name)
-        tariff = dict(data.get("tariff") or {})
+        with self.lock():
+            data = self.data.read_module(self.name)
+            tariff = dict(data.get("tariff") or {})
 
-        if since in (None, "") and until in (None, ""):
-            for key in ("offpeak_from", "offpeak_until", "offpeak_price"):
-                tariff.pop(key, None)
-        else:
-            tariff["offpeak_from"] = valid_hour(since, allow_24=True)
-            tariff["offpeak_until"] = valid_hour(until, allow_24=True)
-            number = float(str(price).replace(",", ".")) if price not in (None, "") else None
+            if since in (None, "") and until in (None, ""):
+                for key in ("offpeak_from", "offpeak_until", "offpeak_price"):
+                    tariff.pop(key, None)
+            else:
+                tariff["offpeak_from"] = valid_hour(since, allow_24=True)
+                tariff["offpeak_until"] = valid_hour(until, allow_24=True)
+                number = float(str(price).replace(",", ".")) if price not in (None, "") else None
+                if number is None or not 0 < number <= 5:
+                    raise ValueError(t("Give the price per kWh during those hours (for example 0.08)."))
+                tariff["offpeak_price"] = round(number, 4)
 
-            if number is None or not 0 < number <= 5:
-                raise ValueError(t("Give the price per kWh during those hours (for example 0.08)."))
-
-            tariff["offpeak_price"] = round(number, 4)
-
-        data["tariff"] = tariff
-        self.data.save_module(self.name, data)
+            data["tariff"] = tariff
+            self.data.save_module(self.name, data)
 
         return tariff
 
