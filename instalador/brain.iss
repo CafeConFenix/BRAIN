@@ -1,4 +1,4 @@
-﻿; BRAIN's graphical installer (Inno Setup 6). Compiled by CREAR_SETUP.bat; no need to open it by hand.
+﻿; BRAIN's graphical installer (Inno Setup 6). Compiled by instalador/crear_setup.ps1.
 ; Parameters: /DVersion=1.0.6  /DSource=<project folder>  /DPythonDir=<folder with portable Python>  /DOutput=<output folder>
 
 #ifndef Version
