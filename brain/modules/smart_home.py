@@ -913,6 +913,7 @@ class SmartHome(ModuleBase):
                 "kind": domain,
                 "on": self._on(gadget),
                 "state": gadget["state"],
+                "control_available": not gadget["entity"].startswith("tuya.") or bool(gadget["attributes"].get("tuya_switch_code")),
             }
 
             detail = self._summarize(gadget)
