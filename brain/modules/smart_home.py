@@ -292,9 +292,10 @@ class SmartHome(ModuleBase):
         """Replace the list of hidden devices. Hidden ones disappear from the panel and from the AI."""
 
         clean = sorted({str(e).strip() for e in entities if str(e).strip() and "." in str(e)})
-        data = self.data.read_module(self.name)
-        data["hidden"] = clean
-        self.data.save_module(self.name, data)
+        with self.lock():
+            data = self.data.read_module(self.name)
+            data["hidden"] = clean
+            self.data.save_module(self.name, data)
         self.forget_catalog()
 
         return clean
