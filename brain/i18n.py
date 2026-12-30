@@ -54,9 +54,7 @@ def catalog(code: str) -> dict:
 
         for file in sorted((_FOLDER / code).glob("*.json")):
             try:
-                from brain.core.data_manager import DataManager
-
-            data = DataManager().read_path(file, {})
+                data = json.loads(file.read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 continue
 
@@ -93,10 +91,14 @@ def system_language() -> str:
 
 
 def saved_language() -> Optional[str]:
+    from brain.core.data_manager import DataManager
+
     try:
-        return _normalize(json.loads(_settings_file().read_text(encoding="utf-8")).get("language"))
-    except (OSError, ValueError, AttributeError):
+        data = DataManager().read_path(_settings_file(), {})
+    except OSError:
         return None
+
+    return _normalize(data.get("language")) if isinstance(data, dict) else None
 
 
 def resolve() -> str:
@@ -125,12 +127,9 @@ def set_language(code, persist: bool = True) -> str:
     _current = chosen
 
     if persist:
-        try:
-            from brain.core.data_manager import DataManager
+        from brain.core.data_manager import DataManager
 
-            DataManager().save_path(_settings_file(), {"language": chosen})
-        except OSError:
-            pass
+        DataManager().save_path(_settings_file(), {"language": chosen})
 
     return chosen
 
