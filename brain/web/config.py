@@ -6,7 +6,6 @@ It provides the Home Assistant and energy setup directly in the web interface. T
 is never sent back to the web page.
 """
 
-import json
 import threading
 import time
 from pathlib import Path
