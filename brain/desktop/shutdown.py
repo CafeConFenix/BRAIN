@@ -1,5 +1,5 @@
 """
-Close BRAIN completely from the outside (CLOSE_BRAIN.bat / `main.py --close`).
+Close BRAIN completely from the outside (`main.py --close`).
 
 It is first asked to quit by itself (that way it removes its tray icon and
 closes its window properly). Only if it does not respond is it killed, and
