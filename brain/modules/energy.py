@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 from brain.base.module import ModuleBase
 from brain.core.config import Config
 from brain.core.database import Database
+from brain.core.data_manager import DataManager
 from brain.i18n import noop, t, vocab
 from brain.integrations.home_assistant import HomeAssistant, HomeAssistantError, read_config
 from brain.modules.inventory import normalize
@@ -396,18 +397,12 @@ def _inverter_file():
 def read_energy_sensors():
     """Sensors chosen by the user ({} if none)."""
 
-    try:
-        data = json.loads(_inverter_file().read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-
+    data = DataManager().read_path(_inverter_file(), {})
     return data if isinstance(data, dict) else {}
 
 
 def save_energy_sensors(sensors):
-    file = _inverter_file()
-    file.parent.mkdir(parents=True, exist_ok=True)
-    file.write_text(json.dumps(sensors, indent=4, ensure_ascii=False), encoding="utf-8")
+    DataManager().save_path(_inverter_file(), sensors)
 
 
 def _to_watts(state):
