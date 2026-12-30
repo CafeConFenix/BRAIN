@@ -7,7 +7,9 @@ Windows' native notifications (with their own sound). Sounds are .wav,
 .mp3 or .ogg files the user drops into data/sounds/.
 """
 
+import os
 import re
+import tempfile
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import List, Optional
@@ -102,22 +104,20 @@ class Notices(ModuleBase):
         raise ValueError(t("I can't find the sound '{0}'. Available: {1}.", file, ", ".join(files)))
 
     def assign_sound(self, kind, file) -> dict:
-        """Assigns a sound to a notice kind. An empty `file` or 'none' removes it."""
+        """Assigns a sound to a notice kind. An empty file or 'none' removes it."""
 
         kind = self._valid_type(kind)
-        config = self.config()
+        with self.lock():
+            config = self.config()
+            if not file or normalize(file) in ("none", "ninguno", "ninguna", "remove", "quitar", "default", "por defecto", "defecto"):
+                config["sounds"].pop(kind, None)
+                self._save_config(config)
+                return {"kind": kind, "sound": None}
 
-        if not file or normalize(file) in ("none", "ninguno", "ninguna", "remove", "quitar", "default", "por defecto", "defecto"):
-            config["sounds"].pop(kind, None)
+            name = self._resolve_sound(file)
+            config["sounds"][kind] = name
             self._save_config(config)
-
-            return {"kind": kind, "sound": None}
-
-        name = self._resolve_sound(file)
-        config["sounds"][kind] = name
-        self._save_config(config)
-
-        return {"kind": kind, "sound": name}
+            return {"kind": kind, "sound": name}
 
     MAX_SOUND = 3 * 1024 * 1024
 
@@ -136,7 +136,17 @@ class Notices(ModuleBase):
         clean = "".join(c if (c.isalnum() or c in " ._-") else "_" for c in Path(base).stem).strip(" .")[:60] or "sound"
         destination = self.sounds_folder / f"{clean}{extension}"
         destination.parent.mkdir(parents=True, exist_ok=True)
-        destination.write_bytes(content)
+        descriptor, temporary = tempfile.mkstemp(dir=destination.parent, prefix=f"{destination.stem}_", suffix=".tmp")
+        try:
+            with os.fdopen(descriptor, "wb") as stream:
+                stream.write(content)
+            os.replace(temporary, destination)
+        except BaseException:
+            try:
+                os.unlink(temporary)
+            except OSError:
+                pass
+            raise
 
         return destination.name
 
@@ -146,10 +156,14 @@ class Notices(ModuleBase):
         if path is None:
             raise ValueError(t("That sound does not exist."))
 
-        path.unlink()
-        config = self.config()
-        config["sounds"] = {kind: n for kind, n in config["sounds"].items() if n != path.name}
-        self._save_config(config)
+        with self.lock():
+            config = self.config()
+            config["sounds"] = {kind: n for kind, n in config["sounds"].items() if n != path.name}
+            self._save_config(config)
+            try:
+                path.unlink()
+            except FileNotFoundError:
+                pass
 
     def sound_path(self, name) -> Optional[Path]:
         """Safe path to a sound in the folder (or None)."""
@@ -167,33 +181,32 @@ class Notices(ModuleBase):
         return name if self.sound_path(name) else None
 
     def configure(self, mute=None, native=None, dnd_from=None, dnd_until=None) -> dict:
-        config = self.config()
+        with self.lock():
+            config = self.config()
 
-        if mute is not None:
-            config["mute"] = bool(mute)
+            if mute is not None:
+                config["mute"] = bool(mute)
 
-        if native is not None:
-            config["native"] = bool(native)
+            if native is not None:
+                config["native"] = bool(native)
 
-        if dnd_from is not None or dnd_until is not None:
-            current = config.get("do_not_disturb") or {"since": "23:00", "until": "07:00"}
-            since = dnd_from if dnd_from not in (None, "") else current["since"]
-            until = dnd_until if dnd_until not in (None, "") else current["until"]
+            if dnd_from is not None or dnd_until is not None:
+                current = config.get("do_not_disturb") or {"since": "23:00", "until": "07:00"}
+                since = dnd_from if dnd_from not in (None, "") else current["since"]
+                until = dnd_until if dnd_until not in (None, "") else current["until"]
 
-            if str(since).lower() in ("none", "ninguno", "no", "off") or str(until).lower() in ("none", "ninguno", "no", "off"):
-                config["do_not_disturb"] = None
-            else:
-                try:
-                    _hour_to_minutes(since)
-                    _hour_to_minutes(until)
-                except ValueError:
-                    raise ValueError(t("The 'do not disturb' times must be HH:MM, for example 23:00.")) from None
+                if str(since).lower() in ("none", "ninguno", "no", "off") or str(until).lower() in ("none", "ninguno", "no", "off"):
+                    config["do_not_disturb"] = None
+                else:
+                    try:
+                        _hour_to_minutes(since)
+                        _hour_to_minutes(until)
+                    except ValueError:
+                        raise ValueError(t("The 'do not disturb' times must be HH:MM, for example 23:00.")) from None
+                    config["do_not_disturb"] = {"since": str(since), "until": str(until)}
 
-                config["do_not_disturb"] = {"since": str(since), "until": str(until)}
-
-        self._save_config(config)
-
-        return {k: config[k] for k in ("mute", "native", "do_not_disturb")}
+            self._save_config(config)
+            return {k: config[k] for k in ("mute", "native", "do_not_disturb")}
 
     def in_do_not_disturb(self, now: Optional[datetime] = None) -> bool:
         window = self.config().get("do_not_disturb")
