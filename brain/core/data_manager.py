@@ -10,6 +10,12 @@ from brain.core.config import Config
 from brain.i18n import t
 
 
+# One lock per canonical data file, shared by every DataManager instance.
+_PATH_LOCKS = {}
+_PATH_LOCKS_GUARD = threading.Lock()
+_MIGRATION_LOCK = threading.RLock()
+
+
 def _retry(action, attempts=8, pause=0.05):
     """
     Retries a file operation if Windows locks it for a moment.
@@ -44,14 +50,10 @@ class DataManager:
     """
 
     def __init__(self):
-        migrate.run(self.base)
-
-        # Each module keeps its own DataManager (see ModuleBase), so one
-        # lock per instance is enough: it only needs to keep two requests
-        # touching the SAME module's file (e.g. two quick chat replies, or
-        # the web UI and the scheduler both writing at once) from reading
-        # the same old content and each saving over the other's change.
-        self._lock = threading.RLock()
+        # Migration and data locks must be shared: modules instantiate their
+        # own DataManager objects, often against the same physical JSON file.
+        with _MIGRATION_LOCK:
+            migrate.run(self.base)
 
         # Tiny read cache keyed by the file's own mtime: build_summary()/
         # build_state() re-read several modules' files on every poll (every
@@ -66,7 +68,16 @@ class DataManager:
     # Internal helpers
     # ------------------------------------------------------------------
 
+    def _path_lock(self, path: Path):
+        key = os.path.normcase(str(Path(path).resolve()))
+        with _PATH_LOCKS_GUARD:
+            return _PATH_LOCKS.setdefault(key, threading.RLock())
+
     def _write(self, path: Path, data):
+        with self._path_lock(path):
+            self._write_unlocked(path, data)
+
+    def _write_unlocked(self, path: Path, data):
         path.parent.mkdir(parents=True, exist_ok=True)
 
         descriptor, tmp_dir = tempfile.mkstemp(
@@ -99,9 +110,13 @@ class DataManager:
             raise
 
     def _read(self, path: Path, default):
+        with self._path_lock(path):
+            return self._read_unlocked(path, default)
+
+    def _read_unlocked(self, path: Path, default):
         try:
             stamp = path.stat().st_mtime_ns
-        except OSError:
+        except FileNotFoundError:
             self._cache.pop(path, None)
             return default
 
@@ -178,9 +193,9 @@ class DataManager:
         path = self.base / module / f"{module}.json"
         self._write(path, data)
 
-    def lock(self):
+    def lock(self, module=None):
         """
-        Guards a read-modify-write cycle on this module's file.
+        Guards a read-modify-write cycle on a module's file across all managers.
 
         Use it around any get_section(...)/save_section(...) pair that
         edits existing records (mark done, delete, change quantity...), so
@@ -193,7 +208,8 @@ class DataManager:
                 module.save_section("shopping", items)
         """
 
-        return self._lock
+        path = self.base / module / f"{module}.json" if module else self.base / ".brain-global-lock"
+        return self._path_lock(path)
 
     def add_record(
         self,
@@ -201,7 +217,7 @@ class DataManager:
         section: str,
         record: dict,
     ):
-        with self._lock:
+        with self.lock(module):
             data = self.read_module(module)
 
             data.setdefault(section, [])
