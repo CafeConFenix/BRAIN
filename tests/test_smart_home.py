@@ -341,6 +341,14 @@ class TestTuyaCatalog(CaseTuyaLocal):
         self.assertIsNone(names["Kitchen bulb"]["on"])
         self.assertTrue(names["Kitchen bulb"]["control_available"])
 
+    def test_background_tuya_refresh_populates_shared_panel_cache(self):
+        result = self.dom.refresh_tuya_status()
+        self.assertEqual(result["checked"], 2)
+        self.assertEqual(result["updated"], 2)
+        panel = self.dom.panel()
+        devices = {d["entity"]: d for group in panel["groups"] for d in group["devices"]}
+        self.assertIsNotNone(devices["tuya.plug1"]["on"])
+
     def test_panel_does_not_depend_on_udp_broadcast_for_visibility(self):
         fake = sys.modules["tinytuya"]
         fake.scanner.devices.side_effect = AssertionError("dashboard visibility must not depend on UDP")

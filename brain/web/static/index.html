@@ -706,6 +706,11 @@
       </div>
     </div>
 
+    <h3 data-i18n="Diagnóstico de BRAIN">Diagnóstico de BRAIN</h3>
+    <p class="pista" data-i18n="Comprueba el estado de la IA, el almacenamiento y las integraciones.">Comprueba el estado de la IA, el almacenamiento y las integraciones.</p>
+    <button type="button" class="secundario" id="btnDiagnostico" data-i18n="Ejecutar diagnóstico">Ejecutar diagnóstico</button>
+    <pre id="resultadoDiagnostico" class="pista" style="white-space:pre-wrap;max-height:240px;overflow:auto"></pre>
+
     <h3 data-i18n="Sonidos de los avisos">Sonidos de los avisos</h3>
     <p data-i18n="Sube un sonido (.wav, .mp3 u .ogg, máximo 3 MB) y elige cuál suena para cada tipo de aviso.">Sube un sonido (.wav, .mp3 u .ogg, máximo 3 MB) y elige cuál suena para cada tipo de aviso.</p>
     <div id="listaSonidos" class="ajuste-lista"></div>
@@ -1171,7 +1176,7 @@ function interruptor(d) {
 }
 
 function textoDetalle(d) {
-  if (d.state === "unknown" && d.control_available) return T("Estado desconocido");
+  if (d.state === "unknown" && d.control_available) return d.status_error ? T("Estado desconocido") + ": " + d.status_error : T("Estado desconocido");
   if (d.kind === "light" && d.on && d.brightness_pct !== undefined) return d.brightness_pct + " %";
   if (d.kind === "cover") return d.position_pct !== undefined ? d.position_pct + T(" % abierta") : (d.on ? T("abierta") : T("cerrada"));
   if (d.kind === "climate" && d.current_temperature !== undefined) return d.current_temperature + " °C";
@@ -2649,6 +2654,36 @@ $("selMoneda").addEventListener("change", () => {
   try { refrescarGastos(); } catch (e) { /* panel no visible */ }
   try { refrescarEnergia(); } catch (e) { /* panel no visible */ }
 });
+$("btnDiagnostico").onclick = async () => {
+  const boton = $("btnDiagnostico");
+  const salida = $("resultadoDiagnostico");
+  boton.disabled = true;
+  salida.textContent = T("Comprobando...");
+  try {
+    const d = await api("/api/diagnostics");
+    salida.textContent = [
+      "BRAIN: " + d.version,
+      "Python: " + d.python,
+      "Sistema: " + d.platform,
+      "Datos: " + d.data_directory,
+      "Carpeta escribible: " + (d.data_directory_writable ? "Sí" : "No"),
+      "Base de datos: " + (d.database_exists ? "Encontrada" : "No encontrada"),
+      "Servidor IA: " + (d.ai_server_active ? "Activo" : "Inactivo"),
+      "Modelos: " + ((d.ai_models || []).join(", ") || "Ninguno detectado"),
+      "Home Assistant: " + (d.home_assistant_configured ? "Configurado" : "Sin configurar"),
+      "Tuya: " + (d.tuya_configured ? d.tuya_devices + " dispositivo(s)" : "Sin configurar"),
+      d.tuya_error ? "Error Tuya: " + d.tuya_error : "",
+      "Módulos: " + (d.modules_loaded || []).join(", "),
+      "Herramientas: " + d.tools_loaded,
+      "Última copia: " + (d.last_backup ? d.last_backup.date : "No hay copias"),
+      d.ai_error ? "Error IA: " + d.ai_error : ""
+    ].filter(Boolean).join("\n");
+  } catch (e) {
+    salida.textContent = e.message;
+  } finally {
+    boton.disabled = false;
+  }
+};
 $("ajustes").onclick = () => { dlgAjustes.showModal(); cargarAjustes(); };
 $("cerrarAjustes").onclick = () => dlgAjustes.close();
 $("archivoSonido").onchange = async (ev) => {

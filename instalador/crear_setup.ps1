@@ -41,7 +41,7 @@ if (-not $iscc) {
         Start-Process -FilePath $inno -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER" -Wait
         $iscc = Find-Inno
     }
-    if (-not $iscc) { throw "Could not install Inno Setup. Install it from https://jrsoftware.org/isdl.php and run CREAR_SETUP.bat again." }
+    if (-not $iscc) { throw "Could not install Inno Setup. Install it from https://jrsoftware.org/isdl.php and run scripts/crear_setup.ps1 again." }
 }
 Write-Host "Inno Setup: $iscc"
 
@@ -53,7 +53,7 @@ $python = Join-Path $work "python"
 $architecture = if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64") { "arm64" } else { "amd64" }
 $zip = Join-Path $work "python-embed.zip"
 Write-Host "Downloading portable Python ($architecture)..."
-Invoke-WebRequest -Uri "https://www.python.org/ftp/python/3.12.8/python-3.12.8-embed-$architecture.zip" -OutFile $zip -UseBasicParsing
+Invoke-WebRequest -Uri "https://www.python.org/ftp/python/3.14.11/python-3.14.11-embed-$architecture.zip" -OutFile $zip -UseBasicParsing
 Expand-Archive -Path $zip -DestinationPath $python -Force
 Remove-Item $zip -Force
 

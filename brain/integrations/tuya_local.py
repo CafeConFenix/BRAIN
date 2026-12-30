@@ -227,8 +227,10 @@ def _devices_file():
 
 
 def _write_json(path, value):
-    path.write_text(json.dumps(value, indent=2), encoding="utf-8")
+    from brain.core.data_manager import DataManager
 
+    relative = path.resolve().relative_to(Path(Config.DATA).resolve())
+    DataManager().save_path(relative, value)
     try:
         os.chmod(path, 0o600)
     except OSError:
@@ -238,10 +240,9 @@ def _write_json(path, value):
 def read_account():
     """The linked account's login/session info, or {} if not linked."""
 
-    try:
-        value = json.loads(_account_file().read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        value = {}
+    from brain.core.data_manager import DataManager
+
+    value = DataManager().read_path("smart_home/tuya_account.json", {})
 
     return value if isinstance(value, dict) else {}
 
@@ -253,10 +254,9 @@ def save_account(account):
 def read_devices():
     """The linked account's devices (plugs/bulbs), as last fetched."""
 
-    try:
-        value = json.loads(_devices_file().read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        value = []
+    from brain.core.data_manager import DataManager
+
+    value = DataManager().read_path("smart_home/tuya_devices.json", [])
 
     return value if isinstance(value, list) else []
 
@@ -643,12 +643,17 @@ def locate(device):
 
     import tinytuya
 
-    found = _scan_with_timeout(lambda: tinytuya.find_device(dev_id=device["id"]))
+    try:
+        found = _scan_with_timeout(lambda: tinytuya.find_device(dev_id=device["id"]))
+    except TuyaLocalError:
+        if device.get("ip"):
+            return device["ip"], device.get("version")
+        raise
 
     if found.get("ip"):
         return found["ip"], found.get("version")
 
-    return device.get("ip") or None, None
+    return device.get("ip") or None, device.get("version")
 
 
 def locate_all(devices):
@@ -707,33 +712,50 @@ def _named_values(device, dps):
     return {dp_codes[str(dp_id)]: value for dp_id, value in dps.items() if str(dp_id) in dp_codes}
 
 
-def read_status(device, located=None):
-    """
-    Current DP values of one linked device, as {dp_code: value}.
-
-    `located`, if given, is the (ip, version) already found for this device
-    (typically from a prior locate_all() call covering several devices at
-    once) - pass it when refreshing more than one device so each one does
-    not trigger its own UDP scan. Without it, this device is located on its
-    own.
-    """
-
-    ip, version = located if located is not None else locate(device)
-
+def _read_status_at(device, ip, version=None):
     if not ip:
-        raise TuyaLocalError("{0} was not found on the local network.".format(device["name"]))
+        raise TuyaLocalError("{0} has no local IP address.".format(device["name"]))
 
     last_error = None
-
     for candidate in ([version] if version else list(VERSION_CANDIDATES)):
-        result = _device_client(device, ip, candidate).status()
-
+        try:
+            result = _device_client(device, ip, candidate).status()
+        except Exception as error:
+            last_error = error
+            continue
         if isinstance(result, dict) and "dps" in result:
             return _named_values(device, result["dps"]), ip
-
         last_error = result
 
-    raise TuyaLocalError("{0} did not answer ({1}).".format(device["name"], last_error))
+    raise TuyaLocalError("{0} at {1} did not answer ({2}).".format(device["name"], ip, last_error))
+
+
+def read_status(device, located=None):
+    """Prefer the saved LAN IP; use UDP discovery only if that address fails."""
+
+    if located is not None:
+        return _read_status_at(device, located[0], located[1])
+
+    saved_ip = str(device.get("ip") or "").strip()
+    if not saved_ip:
+        ip, version = locate(device)
+        return _read_status_at(device, ip, version)
+
+    try:
+        return _read_status_at(device, saved_ip, device.get("version"))
+    except TuyaLocalError as direct_error:
+        try:
+            discovered_ip, discovered_version = locate(device)
+        except TuyaLocalError as discovery_error:
+            raise TuyaLocalError(
+                "{0} did not answer at saved IP {1} ({2}); local discovery also failed ({3}).".format(
+                    device["name"], saved_ip, direct_error, discovery_error
+                )
+            ) from direct_error
+
+        if not discovered_ip or discovered_ip == saved_ip:
+            raise direct_error
+        return _read_status_at(device, discovered_ip, discovered_version)
 
 
 def send_values(device, named_values):

@@ -395,6 +395,14 @@ def check_chores() -> str:
     return t("{0} household chores notified", Chores().warn_today())
 
 
+def refresh_tuya_devices() -> str:
+    """Refresh local Tuya device status for the dashboard."""
+    from brain.modules.smart_home import SmartHome
+
+    result = SmartHome().refresh_tuya_status()
+    return t("Tuya: {0} updated, {1} with errors", result["updated"], result["errors"])
+
+
 scheduler = Scheduler()
 poll = HomeAssistantPoller()
 
@@ -404,6 +412,7 @@ def register_default_tasks(plan: Scheduler) -> Scheduler:
 
     plan.register("daily_backup", daily_backup, hours=24, initial_delay=60)
     plan.register("home_assistant_poll", poll, seconds=Config.POLL_SECONDS, initial_delay=15)
+    plan.register("tuya_local_poll", refresh_tuya_devices, seconds=30, initial_delay=8)
     plan.register("reminders", check_reminders, seconds=15, initial_delay=5)
     plan.register("event_reminders", NoticeEvents(), seconds=60, initial_delay=20)
     plan.register("automations", AutomationEngine(), seconds=30, initial_delay=10)

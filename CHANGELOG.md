@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.2.8 — Development pre-release
+
+This release line is reset to 0.2.x while the project undergoes a reliability and usability stabilisation pass. It is not a stable or final release.
+
+- Shared persistence locks and caches across all DataManager instances for the same BRAIN_DATA directory.
+- Atomic JSON storage for desktop preferences, Home Assistant configuration, Tuya metadata and energy sensor selections.
+- Corrected the personality file location so it follows BRAIN_DATA.
+- Tuya background state refresh and saved-IP-first local status reads; diagnostic errors are surfaced in the dashboard.
+- Added a credential-free diagnostics view under Settings.
+- Removed root-level Windows BAT launchers; end-user controls are available through the installer and Settings.
+- Python 3.12+ baseline and CI matrix for Python 3.12, 3.13 and 3.14.
+
+Older release notes are removed from the current source tree. The Git commit history remains available.
+
+---
+
 All relevant BRAIN changes are documented in this file.
 
 ---

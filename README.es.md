@@ -20,16 +20,16 @@ BRAIN no controla cerraduras, puertas de garaje ni alarmas.
 ## Instalación en Windows
 
 1. Descarga el repositorio como ZIP y descomprímelo.
-2. Ejecuta INSTALAR.bat para preparar Python y un modelo de IA compatible (usa Ollama si ya lo tienes; si no, descarga el motor propio de BRAIN).
+2. Descarga y ejecuta el instalador gráfico `instalbrain (0.2.8).exe` desde el release de GitHub. Incluye Python y prepara los componentes opcionales.
 3. Abre BRAIN desde el acceso directo creado.
 
-También puedes ejecutar CREAR_SETUP.bat para construir un instalador gráfico. Esa compilación debe hacerse en Windows con Inno Setup instalado.
+La creación del instalador es una tarea de desarrollo que se ejecuta mediante GitHub Actions; no necesitas compilarlo ni utilizar scripts BAT.
 
-**Versión actual:** el [release v2.8.8](https://github.com/CafeConFenix/BRAIN/releases) incluye las correcciones de Tuya/Smart Life y la apertura de BRAIN en una pestaña del navegador. Si prefieres instalar desde el código fuente, descarga el ZIP del repositorio, descomprímelo y ejecuta `INSTALAR.bat`.
+**Versión actual:** BRAIN `0.2.8` es una versión de desarrollo (*pre-release*), no una versión estable. Descarga el instalador desde [GitHub Releases](https://github.com/CafeConFenix/BRAIN/releases). Para ejecutar desde el código fuente necesitas Python 3.12 o posterior y puedes iniciar la interfaz con `python main.py --desktop`.
 
 ## Linux y macOS
 
-El núcleo funciona con Python y la biblioteca estándar. La interfaz se abre en una pestaña del navegador; el icono de bandeja y los instaladores BAT son específicos de Windows.
+El núcleo funciona con Python y la biblioteca estándar. La interfaz se abre en el navegador; el icono de bandeja y el instalador gráfico son específicos de Windows. Las acciones de diagnóstico, selección de modelos y cierre están en Ajustes.
 
 ### Con Python
 
@@ -56,7 +56,7 @@ Abre http://localhost:8765. Docker conserva los datos de BRAIN y los modelos de 
 
 ## Requisitos
 
-- Python 3.9 o posterior.
+- Python 3.12 o posterior.
 - Para las funciones de IA: nada más, BRAIN descarga su propio modelo la primera vez que arranca; o Ollama con un modelo compatible, si prefieres usarlo.
 - Home Assistant es opcional.
 - Como orientación, un modelo 4B puede funcionar con 8 GB de RAM; los modelos mayores necesitan más recursos.

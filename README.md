@@ -6,11 +6,11 @@
 
 **A private, local-first AI assistant for your home — chat, pantry, shopping, solar energy and smart lights, running on your own PC. Works out of the box with its own bundled AI, or with Ollama if you already have it.**
 
-[![Version](https://img.shields.io/badge/version-2.8.8-5CC8C0?style=for-the-badge)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.2.8-5CC8C0?style=for-the-badge)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-MIT-F6BE55?style=for-the-badge)](LICENSE)
 [![Tests](https://img.shields.io/badge/tests-511%20passed%2C%2012%20skipped-2EA043?style=for-the-badge)](tests)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-0F1722?style=for-the-badge)](#-one-click-install-on-windows)
-[![Python](https://img.shields.io/badge/python-3.9%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![Python](https://img.shields.io/badge/python-3.12%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![Core dependencies](https://img.shields.io/badge/pip%20dependencies-0%20core%20%2F%203%20optional-success?style=for-the-badge)](#-requirements--modules)
 [![Ollama](https://img.shields.io/badge/LLM-Ollama-000000?style=for-the-badge)](https://ollama.com)
 
@@ -48,8 +48,8 @@ BRAIN runs locally in your regular browser tab, with a Windows tray icon, native
 ## ✨ Key features
 
 ### 🪶 Ultralight core — practically zero pip dependencies
-- Pure Python 3.9+ standard library: `http.server`, `sqlite3`, `threading`, `zipfile`. Nothing to `pip install` for the core.
-- The optional Windows tray/background host uses [`pywebview`](https://pywebview.flowrl.com/); the main interface itself always opens in your regular browser tab. `INSTALAR.bat` installs the optional package automatically.
+- Pure Python 3.12+ standard library: `http.server`, `sqlite3`, `threading`, `zipfile`. Nothing to `pip install` for the core.
+- The optional Windows tray/background host uses [`pywebview`](https://pywebview.flowrl.com/); the main interface itself always opens in your regular browser tab. `instalbrain (0.2.8).exe` installs the optional package automatically.
 - Modular by design: drop a file in `brain/modules/` or `brain/tools/builtin/` and it is discovered automatically.
 - Data stays on your disk: SQLite for time series, plain JSON you can open in Notepad for everything else. Atomic writes, daily ZIP backups (last 5 kept), one-sentence restore.
 
@@ -93,10 +93,10 @@ BRAIN runs locally in your regular browser tab, with a Windows tray icon, native
 
 | Capability | Needs | Works with Python stdlib only? |
 | --- | :---: | :---: |
-| Web UI, desktop window logic, tray, installer scripts | Python 3.9+ | ✅ |
-| Pantry · shopping list · calendar · memory · weight tracking | Python 3.9+ | ✅ (use the 105 tools from the console or the UI panels) |
-| Backups & restore, SQLite storage, scheduler, reminders, sound notifications | Python 3.9+ | ✅ |
-| Document search (BM25 over your `.txt`/`.md`/`.json`) | Python 3.9+ | ✅ |
+| Web UI, desktop window logic, tray, installer scripts | Python 3.12+ | ✅ |
+| Pantry · shopping list · calendar · memory · weight tracking | Python 3.12+ | ✅ (use the 105 tools from the console or the UI panels) |
+| Backups & restore, SQLite storage, scheduler, reminders, sound notifications | Python 3.12+ | ✅ |
+| Document search (BM25 over your `.txt`/`.md`/`.json`) | Python 3.12+ | ✅ |
 | **Natural-language chat, recipes, tool calling, automations by voice/text** | 🔌 [Ollama](https://ollama.com) + one model | ❌ |
 | Reading a scale screenshot | 🔌 Ollama + a vision-capable model | ❌ |
 | **Smart home, solar energy and sensor alerts via Home Assistant** | 🔌 [Home Assistant](https://www.home-assistant.io) (URL + long-lived token) | ❌ |
@@ -116,25 +116,25 @@ Hardware: any PC that can run a 4B model works (8 GB RAM); a 12 GB+ NVIDIA GPU u
 
 No terminal, no `pip`, no config files.
 
-**Release status:** the [v2.7.1 release](https://github.com/CafeConFenix/BRAIN/releases) will appear after its GitHub Actions workflow passes the Windows test suite and builds the installer. If you prefer to install from source, download the repository ZIP, extract it and run `INSTALAR.bat`.
+**Release status:** BRAIN `0.2.8` is a development pre-release, not a stable/final version. Download the installer from [GitHub Releases](https://github.com/CafeConFenix/BRAIN), or run from source with Python 3.12+ using `python main.py --desktop`.
 
 1. **Download** the repo as ZIP and extract it (don't run from inside the ZIP).
-2. **Double-click `INSTALAR.bat`.** It installs Python, measures your PC, downloads the best AI model that fits and creates the **BRAIN** icon on your desktop and Start menu (with the logo), set to start with Windows. If you already have Ollama it is used as before; if not, nothing else needs installing — BRAIN downloads and uses its own bundled AI engine instead.
+2. **Double-click `instalbrain (0.2.8).exe`.** It installs Python, measures your PC, downloads the best AI model that fits and creates the **BRAIN** icon on your desktop and Start menu (with the logo), set to start with Windows. If you already have Ollama it is used as before; if not, nothing else needs installing — BRAIN downloads and uses its own bundled AI engine instead.
 3. **Double-click the BRAIN icon.** Done.
 
-Prefer a wizard installer? Double-click **`CREAR_SETUP.bat`** once: it builds a single **`instalbrain (version).exe`** (with Inno Setup) you can copy to any PC. Python is bundled, there is no console window, it installs to `%LOCALAPPDATA%\BRAIN`, keeps your data on updates and registers an uninstaller under *Settings → Apps*.
+Prefer a wizard installer? Double-click **`GitHub Actions release workflow`** once: it builds a single **`instalbrain (version).exe`** (with Inno Setup) you can copy to any PC. Python is bundled, there is no console window, it installs to `%LOCALAPPDATA%\BRAIN`, keeps your data on updates and registers an uninstaller under *Settings → Apps*.
 
 | File | What it does |
 | --- | --- |
-| `INSTALAR.bat` | One-time setup: Python, AI engine (Ollama if present, bundled otherwise), model, shortcuts, autostart |
-| `CREAR_SETUP.bat` | Builds a shareable `instalbrain (version).exe` wizard |
-| `INICIAR.bat` | Starts BRAIN and opens its interface in a browser tab (with tray icon) |
-| `INICIAR_NAVEGADOR.bat` | Opens the existing BRAIN tab, or starts browser-only mode |
-| `INICIAR_CONSOLA.bat` | Chat in a terminal window |
-| `CERRAR_BRAIN.bat` | Fully quits BRAIN (also: tray icon → *Quit*, or Settings → *Close BRAIN*) |
-| `MEJORAR_IA.bat` | Re-measures your PC and picks a better model |
+| `instalbrain (0.2.8).exe` | One-time setup: Python, AI engine (Ollama if present, bundled otherwise), model, shortcuts, autostart |
+| `GitHub Actions release workflow` | Builds a shareable `instalbrain (version).exe` wizard |
+| `Start menu shortcut` | Starts BRAIN and opens its interface in a browser tab (with tray icon) |
+| `the web interface launcher` | Opens the existing BRAIN tab, or starts browser-only mode |
+| `the developer CLI` | Chat in a terminal window |
+| `Settings → Close BRAIN` | Fully quits BRAIN (also: tray icon → *Quit*, or Settings → *Close BRAIN*) |
+| `Settings → AI model` | Re-measures your PC and picks a better model |
 Home Assistant, Tuya/Smart Life and energy are configured from **Settings → Home and energy**; no separate `.bat` is needed.
-| `DIAGNOSTICO.bat` | Shows what is installed and what is failing |
+| `Settings → Diagnostics` | Shows what is installed and what is failing |
 
 ---
 

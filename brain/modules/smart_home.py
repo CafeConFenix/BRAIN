@@ -64,6 +64,10 @@ TUYA_DOMAIN_BY_CATEGORY = {"dj": "light", "cz": "switch", "pc": "switch"}
 # Kinds shown with a switch in the web panel.
 SWITCH_PANEL = ("light", "switch", "fan", "cover", "climate", "input_boolean", "media_player", "humidifier")
 
+# Shared across scheduler, dashboard and tool-created SmartHome instances.
+_TUYA_STATUS = {}
+_TUYA_ERRORS = {}
+
 
 def _device_words():
     return vocab("device_words")
@@ -114,7 +118,8 @@ class SmartHome(ModuleBase):
         self._catalog_hour = 0.0
         self._areas = None
         self._areas_time = 0.0
-        self._tuya_status = {}
+        self._tuya_status = _TUYA_STATUS
+        self._tuya_errors = _TUYA_ERRORS
         self._tuya_signature = None
 
     # ------------------------------------------------------------------
@@ -166,8 +171,14 @@ class SmartHome(ModuleBase):
         if cached is not None and now - cached[1] < TUYA_CACHE_SECONDS:
             return cached[0]
 
-        values, ip = tuya_local.read_status(device, located=located)
+        try:
+            values, ip = tuya_local.read_status(device, located=located)
+        except TuyaLocalError as error:
+            self._tuya_errors[device["id"]] = str(error)
+            raise
+
         self._tuya_status[device["id"]] = (values, now)
+        self._tuya_errors.pop(device["id"], None)
 
         if ip and ip != device.get("ip"):
             devices = tuya_local.read_devices()
@@ -177,6 +188,21 @@ class SmartHome(ModuleBase):
             tuya_local.save_devices(devices)
 
         return values
+
+    def refresh_tuya_status(self):
+        """Refresh linked Tuya devices in the background without blocking the dashboard."""
+        if not tuya_local.linked():
+            return {"checked": 0, "updated": 0, "errors": 0}
+
+        devices = tuya_local.read_devices()
+        updated = errors = 0
+        for device in devices:
+            try:
+                self._tuya_values(device)
+                updated += 1
+            except TuyaLocalError:
+                errors += 1
+        return {"checked": len(devices), "updated": updated, "errors": errors}
 
     def _tuya_catalog(self):
         """Build Tuya entries from synced metadata; never block the panel on LAN I/O."""
@@ -211,6 +237,7 @@ class SmartHome(ModuleBase):
                 "tuya_switch_code": switch_code,
                 "tuya_status": values or {},
                 "tuya_state_unknown": values is None,
+                "tuya_error": self._tuya_errors.get(device_id, ""),
             }
 
             if domain == "light" and values:
@@ -390,7 +417,11 @@ class SmartHome(ModuleBase):
         if tuya_signature != self._tuya_signature:
             self._tuya_signature = tuya_signature
             self.forget_catalog()
-            self._tuya_status.clear()
+            active_ids = {str(device.get("id", "")) for device in tuya_local.read_devices()}
+            for device_id in list(self._tuya_status):
+                if device_id not in active_ids:
+                    self._tuya_status.pop(device_id, None)
+                    self._tuya_errors.pop(device_id, None)
 
         client = self.ha  # if the configuration changed, this empties the catalog
 
@@ -915,6 +946,9 @@ class SmartHome(ModuleBase):
                 "state": gadget["state"],
                 "control_available": not gadget["entity"].startswith("tuya.") or bool(gadget["attributes"].get("tuya_switch_code")),
             }
+
+            if gadget["entity"].startswith("tuya.") and gadget["attributes"].get("tuya_error"):
+                device["status_error"] = gadget["attributes"]["tuya_error"]
 
             detail = self._summarize(gadget)
 

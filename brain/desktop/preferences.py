@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 from brain.core.config import Config
+from brain.core.data_manager import DataManager
 
 DEFAULTS = {
     # False: closing the window shuts BRAIN down completely (and the tray icon disappears).
@@ -19,10 +20,7 @@ def _file() -> Path:
 def read() -> dict:
     data = dict(DEFAULTS)
 
-    try:
-        saved = json.loads(_file().read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return data
+    saved = DataManager().read_path("desktop.json", {})
 
     if isinstance(saved, dict):
         for key in DEFAULTS:
@@ -39,10 +37,5 @@ def save(**changes) -> dict:
         if key in DEFAULTS:
             data[key] = bool(value)
 
-    try:
-        _file().parent.mkdir(parents=True, exist_ok=True)
-        _file().write_text(json.dumps(data, indent=2), encoding="utf-8")
-    except OSError:
-        pass
-
+    DataManager().save_path("desktop.json", data)
     return data
