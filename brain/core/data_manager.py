@@ -12,6 +12,7 @@ from brain.i18n import t
 
 # One lock per canonical data file, shared by every DataManager instance.
 _PATH_LOCKS = {}
+_PATH_VERSIONS = {}
 _PATH_LOCKS_GUARD = threading.Lock()
 _MIGRATION_LOCK = threading.RLock()
 
@@ -68,10 +69,22 @@ class DataManager:
     # Internal helpers
     # ------------------------------------------------------------------
 
+    def _path_key(self, path: Path) -> str:
+        return os.path.normcase(str(Path(path).resolve()))
+
     def _path_lock(self, path: Path):
-        key = os.path.normcase(str(Path(path).resolve()))
+        key = self._path_key(path)
         with _PATH_LOCKS_GUARD:
             return _PATH_LOCKS.setdefault(key, threading.RLock())
+
+    def _path_version(self, path: Path) -> int:
+        with _PATH_LOCKS_GUARD:
+            return _PATH_VERSIONS.get(self._path_key(path), 0)
+
+    def _bump_path_version(self, path: Path) -> None:
+        with _PATH_LOCKS_GUARD:
+            key = self._path_key(path)
+            _PATH_VERSIONS[key] = _PATH_VERSIONS.get(key, 0) + 1
 
     def _write(self, path: Path, data):
         with self._path_lock(path):
@@ -96,9 +109,10 @@ class DataManager:
                 )
 
             _retry(lambda: os.replace(tmp_dir, path))
-
-            # The write changed the file's mtime, so the next _read() must
-            # not reuse whatever was cached under the old one.
+            # NTFS and other filesystems may report the same mtime for rapid
+            # consecutive replacements. This shared generation invalidates
+            # every DataManager cache even when the timestamp does not change.
+            self._bump_path_version(path)
             self._cache.pop(path, None)
 
         except BaseException:
@@ -115,15 +129,16 @@ class DataManager:
 
     def _read_unlocked(self, path: Path, default):
         try:
-            stamp = path.stat().st_mtime_ns
+            stamp = _retry(lambda: path.stat().st_mtime_ns)
         except FileNotFoundError:
             self._cache.pop(path, None)
             return default
 
+        version = self._path_version(path)
         cached = self._cache.get(path)
 
-        if cached is not None and cached[0] == stamp:
-            return json.loads(cached[1]) if cached[1] is not None else default
+        if cached is not None and cached[0] == stamp and cached[1] == version:
+            return json.loads(cached[2]) if cached[2] is not None else default
 
         try:
             def read_file():
@@ -133,13 +148,13 @@ class DataManager:
             content = _retry(read_file)
 
             if not content.strip():
-                self._cache[path] = (stamp, None)
+                self._cache[path] = (stamp, version, None)
                 return default
 
             data = json.loads(content)
             # Cache the raw JSON text, not the parsed object: callers are
             # free to mutate what we return without corrupting the cache.
-            self._cache[path] = (stamp, content)
+            self._cache[path] = (stamp, version, content)
 
             return data
 
@@ -153,6 +168,7 @@ class DataManager:
 
             print(t("[BRAIN] The file {0} was damaged. A copy was saved as {1}.", path.name, backup.name))
 
+            self._bump_path_version(path)
             self._cache.pop(path, None)
 
             return default
@@ -188,6 +204,7 @@ class DataManager:
                 path.unlink()
             except FileNotFoundError:
                 return
+            self._bump_path_version(path)
             self._cache.pop(path, None)
 
     def read_module(self, module: str):
