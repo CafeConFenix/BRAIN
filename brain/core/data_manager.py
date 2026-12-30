@@ -70,7 +70,11 @@ class DataManager:
     # ------------------------------------------------------------------
 
     def _path_key(self, path: Path) -> str:
-        return os.path.normcase(str(Path(path).resolve()))
+        # Do not resolve symlinks/short names here: on Windows resolve() can
+        # produce a different canonical spelling before and after the parent
+        # directory is created, splitting one file across two lock objects.
+        absolute = os.path.abspath(os.path.normpath(os.fspath(path)))
+        return os.path.normcase(absolute)
 
     def _path_lock(self, path: Path):
         key = self._path_key(path)
