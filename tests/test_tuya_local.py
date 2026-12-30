@@ -422,13 +422,26 @@ class TestLocalControl(unittest.TestCase):
 
         self.assertEqual(values, {"switch_1": True})
 
-    def test_send_values_translates_codes_to_dp_ids(self):
-        fake = _fake_tinytuya(find_result={"ip": "192.168.1.20", "version": 3.3})
+    def test_send_values_uses_saved_ip_without_udp_discovery(self):
+        fake = _fake_tinytuya(find_result={"ip": "192.168.1.99", "version": 3.3})
 
         with mock.patch.dict(sys.modules, {"tinytuya": fake}):
-            tuya_local.send_values(self.device, {"switch_1": False})
+            ip = tuya_local.send_values(self.device, {"switch_1": False})
 
+        self.assertEqual(ip, "192.168.1.20")
         self.assertEqual(FakeTinyTuyaDevice.instances[0].last_payload, {"1": False})
+        fake.find_device.assert_not_called()
+
+    def test_send_values_without_saved_ip_fails_without_udp_discovery(self):
+        device = dict(self.device, ip="")
+        fake = _fake_tinytuya()
+
+        with mock.patch.dict(sys.modules, {"tinytuya": fake}):
+            with self.assertRaisesRegex(TuyaLocalError, "no saved local IP"):
+                tuya_local.send_values(device, {"switch_1": True})
+
+        fake.find_device.assert_not_called()
+        self.assertEqual(FakeTinyTuyaDevice.instances, [])
 
     def test_send_values_unknown_code_fails_clearly(self):
         fake = _fake_tinytuya(find_result={"ip": "192.168.1.20", "version": 3.3})
