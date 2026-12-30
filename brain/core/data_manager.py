@@ -148,8 +148,8 @@ class DataManager:
 
             try:
                 os.replace(path, backup)
-            except OSError:
-                pass
+            except OSError as error:
+                raise OSError(f"Could not preserve corrupt data file {path}") from error
 
             print(t("[BRAIN] The file {0} was damaged. A copy was saved as {1}.", path.name, backup.name))
 
