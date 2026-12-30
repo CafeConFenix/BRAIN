@@ -751,10 +751,20 @@ def send_values(device, named_values):
 
         payload[dp_id] = value
 
-    ip, version = locate(device)
+    # A panel toggle must never start a UDP discovery scan. The device
+    # list already stores the last known LAN address (populated during
+    # an explicit status/discovery read); use it directly for TCP control.
+    # UDP broadcasts are often filtered between Ethernet and mesh Wi-Fi,
+    # even when both clients can reach each other by IP.
+    ip = str(device.get("ip") or "").strip()
+    version = device.get("version")
 
     if not ip:
-        raise TuyaLocalError("{0} was not found on the local network.".format(device["name"]))
+        raise TuyaLocalError(
+            "{0} has no saved local IP address. Refresh device discovery/status before trying again.".format(
+                device["name"]
+            )
+        )
 
     last_error = None
 
@@ -766,4 +776,4 @@ def send_values(device, named_values):
 
         last_error = result
 
-    raise TuyaLocalError("{0} refused the command ({1}).".format(device["name"], last_error))
+    raise TuyaLocalError("{0} at {1} refused the command ({2}).".format(device["name"], ip, last_error))
