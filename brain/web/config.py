@@ -2,8 +2,7 @@
 Configuration from the web itself: first-run wizard (Home Assistant and
 energy) and choosing which smart-home devices to show.
 
-It does the same thing CONFIGURE_SMART_HOME.bat and CONFIGURE_ENERGY.bat did,
-but with screens instead of questions in a console. The Home Assistant key
+It provides the Home Assistant and energy setup directly in the web interface. The Home Assistant key
 is never sent back to the web page.
 """
 
