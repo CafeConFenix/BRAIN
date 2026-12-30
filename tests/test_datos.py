@@ -1,6 +1,7 @@
 import json
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from brain.core.config import Config
@@ -61,6 +62,20 @@ class TestDataManager(unittest.TestCase):
         path.write_text("", encoding="utf-8")
 
         self.assertEqual(self.data.read_module("health"), {})
+
+    def test_instancias_comparten_lock_y_no_pierden_registros(self):
+        managers = [DataManager() for _ in range(6)]
+
+        def add(index):
+            manager = managers[index % len(managers)]
+            for value in range(30):
+                manager.add_record("concurrent", "items", {"worker": index, "value": value})
+
+        with ThreadPoolExecutor(max_workers=12) as pool:
+            list(pool.map(add, range(12)))
+
+        records = self.data.read_module("concurrent")["items"]
+        self.assertEqual(len(records), 360)
 
     def test_folder_with_espacios_y_eñes(self):
         root = Path(self.folder.name) / "Mis datos de Ñandú con espacios"
