@@ -8,7 +8,7 @@
 
 [![Version](https://img.shields.io/badge/version-0.2.8-5CC8C0?style=for-the-badge)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-MIT-F6BE55?style=for-the-badge)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-511%20passed%2C%2012%20skipped-2EA043?style=for-the-badge)](tests)
+[![Tests](https://github.com/CafeConFenix/BRAIN/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/CafeConFenix/BRAIN/actions/workflows/tests.yml)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-0F1722?style=for-the-badge)](#-one-click-install-on-windows)
 [![Python](https://img.shields.io/badge/python-3.9%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![Core dependencies](https://img.shields.io/badge/pip%20dependencies-0%20core%20%2F%203%20optional-success?style=for-the-badge)](#-requirements--modules)
