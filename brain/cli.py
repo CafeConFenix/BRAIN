@@ -37,7 +37,7 @@ def prepare_ai(brain, interactive=True):
             if os.name == "nt":
                 return False, t(
                     "I can't find Ollama on this computer. Install Ollama from "
-                    "and open BRAIN again."
+                    "https://ollama.com/download and open BRAIN again."
                 )
 
             return False, t(
