@@ -374,6 +374,33 @@ class TestLocalControl(unittest.TestCase):
             "ip": "192.168.1.20", "dp_codes": {"1": "switch_1"},
         }
 
+    def test_cloud_public_ip_is_not_saved_as_local_device_ip(self):
+        session = mock.Mock()
+        session.get.side_effect = lambda path, params=None: (
+            {"result": [{"ownerId": "home1"}]} if path == "/v1.0/m/life/users/homes"
+            else {"result": [{"id": "dev1", "name": "Bulb", "local_key": "key1", "category": "dj", "ip": "79.116.239.130"}]}
+            if path == "/v1.0/m/life/ha/home/devices"
+            else {"result": {"dpStatusRelationDTOS": [{"dpId": 1, "statusCode": "switch_led", "supportLocal": True}]}}
+        )
+        device = tuya_local.fetch_devices(session)[0]
+        self.assertEqual(device["ip"], "")
+
+    def test_locate_rejects_public_broadcast_and_saved_ip(self):
+        device = dict(self.device, ip="79.116.239.130")
+        fake = _fake_tinytuya(find_result={"ip": "79.116.239.130", "version": 3.3})
+        with mock.patch.dict(sys.modules, {"tinytuya": fake}):
+            ip, version = tuya_local.locate(device)
+        self.assertIsNone(ip)
+        self.assertIsNone(version)
+
+    def test_send_values_rejects_public_ip_without_connecting(self):
+        device = dict(self.device, ip="79.116.239.130")
+        fake = _fake_tinytuya()
+        with mock.patch.dict(sys.modules, {"tinytuya": fake}):
+            with self.assertRaisesRegex(TuyaLocalError, "valid private LAN IP"):
+                tuya_local.send_values(device, {"switch_led": True})
+        self.assertEqual(FakeTinyTuyaDevice.instances, [])
+
     def test_locate_prefers_a_fresh_broadcast(self):
         fake = _fake_tinytuya(find_result={"ip": "192.168.1.99", "version": 3.4})
 
