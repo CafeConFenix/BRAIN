@@ -5,6 +5,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from brain.core.config import Config
+from brain.core import migrate
+from unittest import mock
 from brain.core.data_manager import DataManager
 
 
@@ -82,6 +84,23 @@ class TestDataManager(unittest.TestCase):
 
         records = self.data.read_module("concurrent")["items"]
         self.assertEqual(len(records), 360)
+
+    def test_migracion_interrumpida_se_puede_reintentar(self):
+        base = Path(self.folder.name) / "migration-retry"
+        base.mkdir()
+        key = str(base)
+        migrate._done.discard(key)
+
+        try:
+            with mock.patch.object(migrate, "_tables", return_value={}), \
+                    mock.patch.object(migrate, "_looks_old", return_value=True), \
+                    mock.patch.object(migrate, "_save_copy", side_effect=OSError("disk full")):
+                with self.assertRaises(OSError):
+                    migrate.run(base)
+
+            self.assertNotIn(key, migrate._done)
+        finally:
+            migrate._done.discard(key)
 
     def test_folder_with_espacios_y_eñes(self):
         root = Path(self.folder.name) / "Mis datos de Ñandú con espacios"
