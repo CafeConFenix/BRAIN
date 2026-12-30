@@ -33,11 +33,11 @@ class ModuleBase:
         return value
 
     def save_section(self, section, records):
-        data = self.data.read_module(self.name)
-
-        data[section] = records
-
-        self.data.save_module(self.name, data)
+        # Protect the complete read-modify-write cycle.
+        with self.lock():
+            data = self.data.read_module(self.name)
+            data[section] = records
+            self.data.save_module(self.name, data)
 
     def lock(self):
         """
@@ -51,7 +51,7 @@ class ModuleBase:
                 self.save_section("items", items)
         """
 
-        return self.data.lock()
+        return self.data.lock(self.name)
 
     def sections(self):
         """Returns the module's section names."""
