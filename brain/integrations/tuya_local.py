@@ -192,6 +192,17 @@ VERSION_CANDIDATES = (3.3, 3.1, 3.4, 3.5)
 QR_TIMEOUT_SECONDS = 180
 
 
+def _local_ipv4(value):
+    """Return a usable private LAN IPv4 address, never a cloud/WAN address."""
+    try:
+        address = ipaddress.ip_address(str(value or "").strip())
+    except ValueError:
+        return ""
+    if address.version != 4 or not address.is_private or address.is_loopback or address.is_link_local or address.is_multicast or address.is_reserved:
+        return ""
+    return str(address)
+
+
 class TuyaLocalError(RuntimeError):
     """Error linking or controlling Tuya/Smart Life devices (message is user-safe)."""
 
@@ -605,7 +616,7 @@ def _describe_device(session, item):
         "local_key": str(item.get("local_key") or item.get("localKey") or ""),
         "category": str(item.get("category", "")).lower(),
         "product_id": str(item.get("product_id") or item.get("productId") or ""),
-        "ip": str(item.get("ip") or ""),
+        "ip": _local_ipv4(item.get("ip")),
         "online": bool(item.get("online", item.get("isOnline", True))),
         "dp_codes": dp_codes,
     }
@@ -637,10 +648,12 @@ def locate(device):
 
     found = _scan_with_timeout(lambda: tinytuya.find_device(dev_id=device["id"]))
 
-    if found.get("ip"):
-        return found["ip"], found.get("version")
+    found_ip = _local_ipv4(found.get("ip"))
+    if found_ip:
+        return found_ip, found.get("version")
 
-    return device.get("ip") or None, None
+    saved_ip = _local_ipv4(device.get("ip"))
+    return saved_ip or None, None
 
 
 def locate_all(devices):
@@ -748,12 +761,12 @@ def send_values(device, named_values):
     # an explicit status/discovery read); use it directly for TCP control.
     # UDP broadcasts are often filtered between Ethernet and mesh Wi-Fi,
     # even when both clients can reach each other by IP.
-    ip = str(device.get("ip") or "").strip()
+    ip = _local_ipv4(device.get("ip"))
     version = device.get("version")
 
     if not ip:
         raise TuyaLocalError(
-            "{0} has no saved local IP address. Refresh device discovery/status before trying again.".format(
+            "{0} has no valid private LAN IP address. Refresh local device discovery and check that the bulb is on the same network.".format(
                 device["name"]
             )
         )
