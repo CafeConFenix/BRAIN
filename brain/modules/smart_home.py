@@ -179,10 +179,7 @@ class SmartHome(ModuleBase):
         return values
 
     def _tuya_catalog(self):
-        """Tuya-local devices (plugs/bulbs) as catalog entries, same shape as
-        the Home Assistant ones - search, panel and voice-command logic
-        does not need to know the difference."""
-
+        """Build Tuya entries from synced metadata; never block the panel on LAN I/O."""
         catalog = []
 
         if not tuya_local.linked():
@@ -193,41 +190,28 @@ class SmartHome(ModuleBase):
                 t("Tuya/Smart Life is linked, but local support is not installed. Run the BRAIN installer again to install tinytuya.")
             )
 
-        devices = tuya_local.read_devices()
-
-        try:
-            # One single UDP scan for every device, instead of one per
-            # device - see tuya_local.locate()'s docstring for why doing
-            # this in a loop can fail with WinError 10048 on Windows.
-            located_by_id = tuya_local.locate_all(devices)
-        except TuyaLocalError as error:
-            logger.error(f"Tuya device discovery: {error}")
-            located_by_id = {}
-
-        for device in devices:
-            domain = TUYA_DOMAIN_BY_CATEGORY.get(device["category"])
-
+        for device in tuya_local.read_devices():
+            domain = TUYA_DOMAIN_BY_CATEGORY.get(str(device.get("category", "")).lower())
             if domain is None:
                 continue
 
-            entity = "tuya." + device["id"]
-            name = device["name"]
+            device_id = str(device.get("id", "")).strip()
+            if not device_id:
+                continue
 
-            try:
-                # A completed batch scan is authoritative for this refresh.
-                # If it did not hear a device, try its saved IP directly (when
-                # available) rather than starting another full UDP scan for
-                # every device in the list. With no saved IP, fail quickly and
-                # let the next normal refresh retry discovery.
-                located = located_by_id.get(device["id"], (device.get("ip") or None, None))
-                values = self._tuya_values(device, located=located)
-            except TuyaLocalError as error:
-                logger.error(f"Tuya device refresh ({name}): {error}")
-                values = None
-
-            switch_code = next((c for c in TUYA_SWITCH_CODES[domain] if values and c in values), "")
-            state = "unavailable" if values is None else ("on" if (switch_code and values.get(switch_code)) else "off")
-            attrs = {"tuya_switch_code": switch_code, "tuya_status": values or {}}
+            entity = "tuya." + device_id
+            name = str(device.get("name") or entity)
+            cached = self._tuya_status.get(device_id)
+            values = cached[0] if cached is not None else None
+            dp_codes = device.get("dp_codes") or {}
+            available_codes = set(dp_codes.values())
+            switch_code = next((code for code in TUYA_SWITCH_CODES[domain] if code in available_codes), "")
+            state = "unknown" if values is None else ("on" if switch_code and values.get(switch_code) else "off")
+            attrs = {
+                "tuya_switch_code": switch_code,
+                "tuya_status": values or {},
+                "tuya_state_unknown": values is None,
+            }
 
             if domain == "light" and values:
                 for code in TUYA_BRIGHTNESS_CODES:
@@ -239,19 +223,17 @@ class SmartHome(ModuleBase):
                         attrs["tuya_brightness_code"] = code
                         break
 
-            catalog.append(
-                {
-                    "entity": entity,
-                    "domain": domain,
-                    "name": name,
-                    "room": "",
-                    "state": state,
-                    "attributes": attrs,
-                    "_words_name": {_root(p) for p in _words(name)},
-                    "_keywords": {_root(p) for p in _words(name) if p not in _device_words() and p not in _padding()},
-                    "_words_area": set(),
-                }
-            )
+            catalog.append({
+                "entity": entity,
+                "domain": domain,
+                "name": name,
+                "room": "",
+                "state": state,
+                "attributes": attrs,
+                "_words_name": {_root(p) for p in _words(name)},
+                "_keywords": {_root(p) for p in _words(name) if p not in _device_words() and p not in _padding()},
+                "_words_area": set(),
+            })
 
         return catalog
 
@@ -287,7 +269,13 @@ class SmartHome(ModuleBase):
             values[switch_code] = True
 
         tuya_local.send_values(device, values)
-        self._tuya_status.pop(device["id"], None)
+
+        # Cache the state we just commanded so the panel updates immediately
+        # without another LAN scan or status round-trip.
+        previous = self._tuya_status.get(device["id"])
+        current = dict(previous[0]) if previous is not None else dict(attrs.get("tuya_status") or {})
+        current.update(values)
+        self._tuya_status[device["id"]] = (current, time.time())
 
     # ------------------------------------------------------------------
     # Devices the user does not want to see
@@ -925,6 +913,7 @@ class SmartHome(ModuleBase):
                 "kind": domain,
                 "on": self._on(gadget),
                 "state": gadget["state"],
+                "control_available": not gadget["entity"].startswith("tuya.") or bool(gadget["attributes"].get("tuya_switch_code")),
             }
 
             detail = self._summarize(gadget)

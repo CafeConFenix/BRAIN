@@ -273,6 +273,32 @@ class TestTuyaCatalog(CaseTuyaLocal):
         entities = {d["entity"] for group in result["groups"] for d in group["devices"]}
         self.assertEqual(entities, {"tuya.plug1", "tuya.bulb1"})
         fake.scanner.devices.assert_not_called()
+    def test_tuya_panel_uses_metadata_without_scanning_or_polling_devices(self):
+        fake = sys.modules["tinytuya"]
+        fake.scanner.devices.side_effect = AssertionError("dashboard must not scan the LAN")
+        panel = self.dom.panel()
+        devices = {d["entity"]: d for group in panel["groups"] for d in group["devices"]}
+
+        self.assertEqual(set(devices), {"tuya.plug1", "tuya.bulb1"})
+        self.assertIsNone(devices["tuya.plug1"]["on"])
+        self.assertTrue(devices["tuya.plug1"]["control_available"])
+        self.assertEqual(devices["tuya.plug1"]["state"], "unknown")
+        fake.scanner.devices.assert_not_called()
+        fake.find_device.assert_not_called()
+
+    def test_first_dashboard_command_turns_on_tuya_device_with_unknown_state(self):
+        panel = self.dom.panel()
+        device = next(d for group in panel["groups"] for d in group["devices"] if d["entity"] == "tuya.plug1")
+        self.assertIsNone(device["on"])
+
+        result = self.dom.toggle("tuya.plug1", True)
+
+        self.assertEqual(result, {"entity": "tuya.plug1", "on": True})
+        self.assertEqual(FakeTinyTuyaDevice.by_id["plug1"], {"1": True})
+        refreshed = self.dom.panel()
+        device = next(d for group in refreshed["groups"] for d in group["devices"] if d["entity"] == "tuya.plug1")
+        self.assertTrue(device["on"])
+
     def test_device_selector_lists_tuya_devices_without_home_assistant(self):
         # Same data contract consumed by /api/config/devices and the picker dialog.
         result = self.dom.configurable_devices()
@@ -308,17 +334,16 @@ class TestTuyaCatalog(CaseTuyaLocal):
         self.assertIn("Salon plug", names)
         self.assertIn("Kitchen bulb", names)
         self.assertEqual(names["Salon plug"]["kind"], "switch")
-        self.assertEqual(names["Salon plug"]["on"], False)
+        self.assertIsNone(names["Salon plug"]["on"])
+        self.assertTrue(names["Salon plug"]["control_available"])
+        self.assertEqual(names["Salon plug"]["state"], "unknown")
         self.assertEqual(names["Kitchen bulb"]["kind"], "light")
-        self.assertEqual(names["Kitchen bulb"]["on"], True)
-        self.assertEqual(names["Kitchen bulb"]["brightness_pct"], 50)  # dp 500/1000 -> 128/255 -> 50%
+        self.assertIsNone(names["Kitchen bulb"]["on"])
+        self.assertTrue(names["Kitchen bulb"]["control_available"])
 
-    def test_missing_udp_broadcast_uses_saved_ip_without_a_second_scan(self):
+    def test_panel_does_not_depend_on_udp_broadcast_for_visibility(self):
         fake = sys.modules["tinytuya"]
-        fake.scanner.devices.side_effect = None
-        fake.scanner.devices.return_value = {
-            "plug1": {"ip": "192.168.1.50", "version": 3.3},
-        }
+        fake.scanner.devices.side_effect = AssertionError("dashboard visibility must not depend on UDP")
         self.dom.forget_catalog()
 
         panel = self.dom.panel()
@@ -326,9 +351,8 @@ class TestTuyaCatalog(CaseTuyaLocal):
 
         self.assertIn("Salon plug", names)
         self.assertIn("Kitchen bulb", names)
-        fake.scanner.devices.assert_called_once()
+        fake.scanner.devices.assert_not_called()
         fake.find_device.assert_not_called()
-        self.assertEqual(fake.scanner.devices.call_args.kwargs["wantids"], ("plug1", "bulb1"))
 
     def test_tuya_and_home_assistant_devices_coexist(self):
         self.ha = FakeHomeAssistant()

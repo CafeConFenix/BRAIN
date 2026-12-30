@@ -1157,18 +1157,21 @@ function interruptor(d) {
   b.setAttribute("role", "switch");
   b.setAttribute("aria-checked", d.on ? "true" : "false");
   b.setAttribute("aria-label", d.name);
-  b.disabled = d.on === null;
+  const estadoDesconocido = d.on === null;
+  b.disabled = estadoDesconocido && !d.control_available;
+  if (estadoDesconocido && d.control_available) b.title = T("No conozco el estado actual. Al pulsar, enviaré la orden de encender.");
   b.addEventListener("click", async () => {
-    const nuevo = b.getAttribute("aria-checked") !== "true";
+    const nuevo = estadoDesconocido ? true : b.getAttribute("aria-checked") !== "true";
     b.setAttribute("aria-checked", nuevo ? "true" : "false");   // se ve al instante
     dispositivosOcupados = Date.now();
-    try { await enviarJSON("/api/device", { entity: d.entity, on: nuevo }); setTimeout(refrescarDispositivos, 900); }
+    try { await enviarJSON("/api/device", { entity: d.entity, on: nuevo }); setTimeout(refrescarDispositivos, 1700); }
     catch (e) { b.setAttribute("aria-checked", nuevo ? "false" : "true"); aviso(d.name + ": " + e.message, true); }
   });
   return b;
 }
 
 function textoDetalle(d) {
+  if (d.state === "unknown" && d.control_available) return T("Estado desconocido");
   if (d.kind === "light" && d.on && d.brightness_pct !== undefined) return d.brightness_pct + " %";
   if (d.kind === "cover") return d.position_pct !== undefined ? d.position_pct + T(" % abierta") : (d.on ? T("abierta") : T("cerrada"));
   if (d.kind === "climate" && d.current_temperature !== undefined) return d.current_temperature + " °C";
