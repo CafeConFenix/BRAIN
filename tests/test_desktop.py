@@ -244,13 +244,13 @@ class TestPackage(unittest.TestCase):
         self.assertTrue((ROOT / "brain" / "desktop" / "brain.ico").exists())
 
     def test_default_launcher_opens_a_browser_tab(self):
-        launcher = (ROOT / "INICIAR.bat").read_text(encoding="utf-8")
-        self.assertIn("main.py --desktop", launcher)
+        launcher = (ROOT / "main.py").read_text(encoding="utf-8")
+        self.assertIn("\"--desktop\"", launcher)
         app = (ROOT / "brain" / "desktop" / "app.py").read_text(encoding="utf-8")
         self.assertIn("webbrowser.open(url, new=2)", app)
 
     def test_scripts_de_windows(self):
-        for path in ("instalador/crear_setup.ps1", "instalador/preparar_ollama.ps1", "scripts/instalar.ps1", "CREAR_SETUP.bat", "INICIAR.bat", "INICIAR_NAVEGADOR.bat", "CERRAR_BRAIN.bat"):
+        for path in ("instalador/crear_setup.ps1", "instalador/preparar_ollama.ps1", "scripts/instalar.ps1"):
             data = (ROOT / path).read_bytes()
             self.assertIn(b"\r\n", data, path)
             self.assertNotIn(b"\n", data.replace(b"\r\n", b""), f"{path}: hay saltos de línea sin CRLF")
@@ -258,12 +258,8 @@ class TestPackage(unittest.TestCase):
             if path.endswith(".ps1"):
                 data.decode("ascii")  # PowerShell 5 lee mal los acentos sin BOM
 
-    def test_all_los_bat_encuentran_the_python_portable(self):
-        for bat in ROOT.glob("*.bat"):
-            text = bat.read_text()
-
-            if ":find_python" in text:
-                self.assertIn('call :try_path "%~dp0python\\python.exe"', text, bat.name)
+    def test_no_quedan_lanzadores_bat(self):
+        self.assertEqual(list(ROOT.glob("*.bat")), [])
 
     def test_instalador_grafico_with_inno_setup(self):
         create = (ROOT / "instalador" / "crear_setup.ps1").read_text()
