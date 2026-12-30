@@ -455,7 +455,7 @@ try {
             $modelCode = $LASTEXITCODE
         } elseif ($installed.Count -gt 0) {
             Good ("You already have models installed: " + ($installed -join ", "))
-            Write-Host "If you want BRAIN to pick a better model for your PC, use Settings → AI model or run python main.py --upgrade-model."
+            Write-Host "If you want BRAIN to pick a better model for your PC, use Settings - AI model or run python main.py --upgrade-model."
         } else {
             # BRAIN measures the RAM and graphics card, picks the best model that
             # fits this PC, downloads it through the same Ollama it will later use,
