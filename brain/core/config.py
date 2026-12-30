@@ -117,7 +117,7 @@ class Config:
 
     LOGS = DATA / "logs"
 
-    PERSONALITY = PROJECT / "data" / "knowledge" / "personality.md"
+    PERSONALITY = DATA / "knowledge" / "personality.md"
 
     # The personality BRAIN ships with. If the one above (the user's own)
     # exists, that one wins.
@@ -156,6 +156,6 @@ class Config:
     # Model downloaded by the installer / the first-run assistant.
     DEFAULT_MODEL = "qwen3:4b"
 
-    VERSION = "2.8.12"
+    VERSION = "0.2.8"
 
     NAME = "BRAIN"

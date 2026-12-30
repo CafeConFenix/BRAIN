@@ -60,6 +60,77 @@ def build_system(brain):
     }
 
 
+def build_diagnostics(brain):
+    """Return a credential-free health report for the Settings screen."""
+    import os
+    import platform
+    import sys
+
+    from brain.core.config import Config
+    from brain.integrations.home_assistant import read_config as read_ha_config
+    from brain.integrations import tuya_local
+
+    data_path = Path(Config.DATA)
+    try:
+        data_path.mkdir(parents=True, exist_ok=True)
+        writable = os.access(str(data_path), os.W_OK)
+    except OSError:
+        writable = False
+
+    ollama = brain.ai.ollama
+    try:
+        ai_active = bool(ollama.active_server())
+    except Exception:
+        ai_active = False
+    try:
+        models = ollama.models() if ai_active else []
+        ai_error = ""
+    except Exception as error:
+        models = []
+        ai_error = str(error)
+
+    try:
+        _, ha_token = read_ha_config()
+        ha_configured = bool(ha_token)
+    except Exception:
+        ha_configured = False
+
+    try:
+        tuya_configured = tuya_local.linked()
+        tuya_devices = len(tuya_local.read_devices()) if tuya_configured else 0
+        tuya_error = ""
+    except Exception as error:
+        tuya_configured = False
+        tuya_devices = 0
+        tuya_error = str(error)
+
+    try:
+        system = brain.modules.get("system")
+        backup = system.last_backup() if system else None
+    except Exception:
+        backup = None
+
+    return {
+        "version": Config.VERSION,
+        "python": sys.version.split()[0],
+        "platform": platform.platform(),
+        "data_directory": str(data_path),
+        "data_directory_exists": data_path.exists(),
+        "data_directory_writable": writable,
+        "database_exists": (data_path / "brain.db").is_file(),
+        "ai_server_active": ai_active,
+        "ai_models": models,
+        "ai_error": ai_error,
+        "home_assistant_configured": ha_configured,
+        "tuya_configured": tuya_configured,
+        "tuya_devices": tuya_devices,
+        "tuya_error": tuya_error,
+        "modules_loaded": brain.modules.items(),
+        "tools_loaded": len(brain.tools.items()),
+        "last_backup": backup,
+    }
+
+
 def build_notices(brain, after=0):
     """Recent notices and how to deliver them on the web (without duplicating Windows' own sound)."""
 
@@ -949,6 +1020,9 @@ def create_handler(brain, access=None, on_show=None, actions=None, settings=None
 
             if path == "/api/system":
                 return self._send(200, build_system(brain))
+
+            if path == "/api/diagnostics":
+                return self._send(200, build_diagnostics(brain))
 
             if path == "/api/devices":
                 return self._send(200, read_devices(brain))

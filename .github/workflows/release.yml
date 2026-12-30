@@ -9,7 +9,7 @@ on:
       version:
         description: "Release version (must match brain/core/config.py)"
         required: true
-        default: "2.8.8"
+        default: "0.2.8"
         type: string
 
 jobs:
@@ -22,10 +22,12 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: "3.14"
       - name: Run test suite
         run: python -m unittest discover -s tests -t .
 
@@ -39,6 +41,8 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Validate requested version
         id: version
         shell: pwsh
@@ -78,8 +82,22 @@ jobs:
           name: BRAIN v${{ steps.version.outputs.version }}
           body_path: .github/releases/v${{ steps.version.outputs.version }}.md
           draft: false
-          prerelease: false
-          make_latest: true
+          prerelease: true
+          make_latest: false
           files: |
             instalbrain (${{ steps.version.outputs.version }}).exe
             SHA256SUMS.txt
+      - name: Remove superseded releases and tags
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $keep = "v$env:RELEASE_VERSION"
+          $tags = @(git tag --list)
+          foreach ($tag in $tags) {
+            if ($tag -eq $keep) { continue }
+            gh release delete $tag --yes 2>$null
+            git push origin ":refs/tags/$tag"
+            if ($LASTEXITCODE -ne 0) { throw "Could not delete old tag $tag." }
+          }

@@ -390,11 +390,21 @@ class TestLocalControl(unittest.TestCase):
 
         self.assertEqual((ip, version), ("192.168.1.20", None))
 
+    def test_read_status_prefers_saved_ip_without_udp_discovery(self):
+        fake = _fake_tinytuya(find_result={"ip": "192.168.1.99", "version": 3.3})
+
+        with mock.patch.dict(sys.modules, {"tinytuya": fake}):
+            values, ip = tuya_local.read_status(self.device)
+
+        self.assertEqual(ip, self.device["ip"])
+        fake.find_device.assert_not_called()
+
     def test_read_status_maps_dps_to_codes(self):
         fake = _fake_tinytuya(find_result={"ip": "192.168.1.20", "version": 3.3})
 
         with mock.patch.dict(sys.modules, {"tinytuya": fake}):
-            values, ip = tuya_local.read_status(self.device)
+            device = dict(self.device, version=3.3)
+            values, ip = tuya_local.read_status(device)
 
         self.assertEqual(values, {"switch_1": True})
         self.assertEqual(ip, "192.168.1.20")

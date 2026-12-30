@@ -61,7 +61,7 @@ function Test-PythonExe {
     param([string]$Exe, [string[]]$Prefix = @())
 
     try {
-        & $Exe @Prefix -c "import sys; sys.exit(0 if sys.version_info >= (3, 9) else 1)" 2>$null | Out-Null
+        & $Exe @Prefix -c "import sys; sys.exit(0 if sys.version_info >= (3, 12) else 1)" 2>$null | Out-Null
         return ($LASTEXITCODE -eq 0)
     } catch {
         return $false
@@ -126,7 +126,7 @@ function Install-PortablePython {
 
     try {
         Write-Host "Downloading portable Python..."
-        Invoke-WebRequest -Uri "https://www.python.org/ftp/python/3.12.8/python-3.12.8-embed-$architecture.zip" -OutFile $zip -UseBasicParsing
+        Invoke-WebRequest -Uri "https://www.python.org/ftp/python/3.14.11/python-3.14.11-embed-$architecture.zip" -OutFile $zip -UseBasicParsing
 
         if (Test-Path $destination) { Remove-Item $destination -Recurse -Force -ErrorAction SilentlyContinue }
         Expand-Archive -Path $zip -DestinationPath $destination -Force
@@ -157,9 +157,9 @@ function Install-Python {
 
     try {
         Write-Host "Downloading Python from python.org..."
-        $installer = Join-Path $env:TEMP "python-3.12.8-amd64.exe"
+        $installer = Join-Path $env:TEMP "python-3.14.11-amd64.exe"
         Remove-Item $log -ErrorAction SilentlyContinue
-        Invoke-WebRequest -Uri "https://www.python.org/ftp/python/3.12.8/python-3.12.8-amd64.exe" -OutFile $installer -UseBasicParsing
+        Invoke-WebRequest -Uri "https://www.python.org/ftp/python/3.14.11/python-3.14.11-amd64.exe" -OutFile $installer -UseBasicParsing
         Write-Host "Installing Python (reduced version)..."
         $process = Start-Process -FilePath $installer -ArgumentList "/quiet", "InstallAllUsers=0", "PrependPath=1", "Include_launcher=0", "Include_test=0", "Include_doc=0", "Include_tcltk=0", "Include_dev=0", "Include_pip=1", "/log", "`"$log`"" -Wait -PassThru
         Update-Path
@@ -173,7 +173,7 @@ function Install-Python {
 
     if (Has-Winget) {
         Write-Host "Trying winget..."
-        winget install -e --id Python.Python.3.12 --scope user --silent --accept-package-agreements --accept-source-agreements
+        winget install -e --id Python.Python.3.14 --scope user --silent --accept-package-agreements --accept-source-agreements
         Update-Path
     }
 
@@ -403,7 +403,7 @@ try {
     }
 
     if (-not $python) {
-        Fail "Could not install Python. Install it by hand from https://www.python.org/downloads/ (check the 'Add python.exe to PATH' box) and run INSTALAR.bat again."
+        Fail "Could not install Python. Install it by hand from https://www.python.org/downloads/ (check the 'Add python.exe to PATH' box) and run instalbrain (0.2.8).exe again."
         exit 1
     }
 
@@ -436,7 +436,7 @@ try {
     Heading "3/4  AI model"
 
     if ($ollama -and -not (Start-Ollama $ollama)) {
-        Fail "Ollama does not start. Restart the computer and run INSTALAR.bat again."
+        Fail "Ollama does not start. Restart the computer and run instalbrain (0.2.8).exe again."
         exit 1
     }
 
@@ -455,7 +455,7 @@ try {
             $modelCode = $LASTEXITCODE
         } elseif ($installed.Count -gt 0) {
             Good ("You already have models installed: " + ($installed -join ", "))
-            Write-Host "If you want BRAIN to pick a better model for your PC, use MEJORAR_IA.bat."
+            Write-Host "If you want BRAIN to pick a better model for your PC, use Settings > AI model."
         } else {
             # BRAIN measures the RAM and graphics card, picks the best model that
             # fits this PC, downloads it through the same Ollama it will later use,
@@ -474,7 +474,7 @@ try {
     Pop-Location
 
     if ($modelCode -ne 0) {
-        Fail "Could not prepare the AI model. Check your internet connection and run INSTALAR.bat again. If it still fails, run DIAGNOSTICO.bat."
+        Fail "Could not prepare the AI model. Check your internet connection and run instalbrain (0.2.8).exe again. If it still fails, run Settings > Diagnostics."
         exit 1
     }
 
@@ -532,7 +532,7 @@ try {
 
         Good "I've created the BRAIN icon on the desktop and in the Start menu, and BRAIN will start with Windows."
     } catch {
-        Warn "Could not create the shortcuts. You can open BRAIN with INICIAR.bat."
+        Warn "Could not create the shortcuts. You can open BRAIN with Start menu shortcut."
     }
 
     Write-Host ""
@@ -552,7 +552,7 @@ try {
         if ($launcher) {
             Start-Process -FilePath $launcher -ArgumentList ('"' + (Join-Path $project "main.py") + '" --desktop') -WorkingDirectory $project
         } else {
-            Start-Process -FilePath (Join-Path $project "INICIAR.bat") -WorkingDirectory $project
+            Start-Process -FilePath (Join-Path $project "Start menu shortcut") -WorkingDirectory $project
         }
     }
 

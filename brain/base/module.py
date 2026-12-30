@@ -33,17 +33,15 @@ class ModuleBase:
         return value
 
     def save_section(self, section, records):
-        data = self.data.read_module(self.name)
-
-        data[section] = records
-
-        self.data.save_module(self.name, data)
+        with self.lock():
+            data = self.data.read_module(self.name)
+            data[section] = records
+            self.data.save_module(self.name, data)
 
     def lock(self):
         """
-        Guards a get_section(...)/save_section(...) pair that edits
-        existing records, so two requests arriving at nearly the same
-        time can't each save over the other's change:
+        Returns a lock shared by every instance using the same BRAIN_DATA
+        directory, including tool and scheduler instances.
 
             with self.lock():
                 items = self.get_section("items")

@@ -398,18 +398,17 @@ def _inverter_file():
 def read_energy_sensors():
     """Sensors chosen by the user ({} if none)."""
 
-    try:
-        data = json.loads(_inverter_file().read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
+    from brain.core.data_manager import DataManager
+
+    data = DataManager().read_path("energy/inverter.json", {})
 
     return data if isinstance(data, dict) else {}
 
 
 def save_energy_sensors(sensors):
-    file = _inverter_file()
-    file.parent.mkdir(parents=True, exist_ok=True)
-    file.write_text(json.dumps(sensors, indent=4, ensure_ascii=False), encoding="utf-8")
+    from brain.core.data_manager import DataManager
+
+    DataManager().save_path("energy/inverter.json", sensors)
 
 
 def _to_watts(state):

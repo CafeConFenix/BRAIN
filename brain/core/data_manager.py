@@ -10,6 +10,21 @@ from brain.core.config import Config
 from brain.i18n import t
 
 
+_SHARED_STATE_GUARD = threading.Lock()
+_SHARED_STATES = {}
+
+
+def _shared_state(base):
+    """Return one lock and one cache shared by every DataManager for this data root."""
+    key = os.path.normcase(str(Path(base).expanduser().resolve()))
+    with _SHARED_STATE_GUARD:
+        state = _SHARED_STATES.get(key)
+        if state is None:
+            state = {"lock": threading.RLock(), "cache": {}}
+            _SHARED_STATES[key] = state
+        return state["lock"], state["cache"]
+
+
 def _retry(action, attempts=8, pause=0.05):
     """
     Retries a file operation if Windows locks it for a moment.
@@ -44,19 +59,10 @@ class DataManager:
     """
 
     def __init__(self):
-        migrate.run(self.base)
-
-        # Each module keeps its own DataManager (see ModuleBase), so one
-        # lock per instance is enough: it only needs to keep two requests
-        # touching the SAME module's file (e.g. two quick chat replies, or
-        # the web UI and the scheduler both writing at once) from reading
-        # the same old content and each saving over the other's change.
-        self._lock = threading.RLock()
-
-        # Tiny read cache keyed by the file's own mtime: build_summary()/
-        # build_state() re-read several modules' files on every poll (every
-        # 1.5-15s), and most of the time nothing changed between polls.
-        self._cache = {}
+        self._lock, self._cache = _shared_state(self.base)
+        # Migration and later reads/writes share this lock across module/tool instances.
+        with self._lock:
+            migrate.run(self.base)
 
     @property
     def base(self):
@@ -77,12 +83,9 @@ class DataManager:
 
         try:
             with os.fdopen(descriptor, "w", encoding="utf-8") as f:
-                json.dump(
-                    data,
-                    f,
-                    indent=4,
-                    ensure_ascii=False,
-                )
+                json.dump(data, f, indent=4, ensure_ascii=False)
+                f.flush()
+                os.fsync(f.fileno())
 
             _retry(lambda: os.replace(tmp_dir, path))
 
@@ -146,37 +149,50 @@ class DataManager:
     # Public API
     # ------------------------------------------------------------------
 
+    def _safe_path(self, relative_path):
+        path = (self.base / Path(relative_path)).resolve()
+        root = self.base.resolve()
+        if path == root or root not in path.parents:
+            raise ValueError("Data files must stay inside BRAIN_DATA.")
+        return path
+
+    def read_path(self, relative_path, default=None):
+        """Read a JSON file below BRAIN_DATA using the shared cache and lock."""
+        with self._lock:
+            return self._read(self._safe_path(relative_path), default)
+
+    def save_path(self, relative_path, data):
+        """Atomically save a JSON file below BRAIN_DATA using the shared lock."""
+        with self._lock:
+            self._write(self._safe_path(relative_path), data)
+
     def save(self, category: str, file: str, data: dict):
-        path = self.base / category / f"{file}.json"
-        self._write(path, data)
+        with self._lock:
+            self._write(self.base / category / f"{file}.json", data)
 
     def read(self, category: str, file: str):
-        path = self.base / category / f"{file}.json"
-        return self._read(path, None)
+        with self._lock:
+            return self._read(self.base / category / f"{file}.json", None)
 
     def exists(self, category: str, file: str):
-        path = self.base / category / f"{file}.json"
-        return path.exists()
+        with self._lock:
+            return (self.base / category / f"{file}.json").exists()
 
     def remove(self, category: str, file: str):
         path = self.base / category / f"{file}.json"
-
-        if path.exists():
-            path.unlink()
+        with self._lock:
+            if path.exists():
+                path.unlink()
+            self._cache.pop(path, None)
 
     def read_module(self, module: str):
-        path = self.base / module / f"{module}.json"
-
-        data = self._read(path, {})
-
-        if not isinstance(data, dict):
-            return {}
-
-        return data
+        with self._lock:
+            data = self._read(self.base / module / f"{module}.json", {})
+            return data if isinstance(data, dict) else {}
 
     def save_module(self, module: str, data: dict):
-        path = self.base / module / f"{module}.json"
-        self._write(path, data)
+        with self._lock:
+            self._write(self.base / module / f"{module}.json", data)
 
     def lock(self):
         """

@@ -67,22 +67,28 @@ def add_many_to_inventory(products: str, location: str = "pantry"):
     },
 )
 def ran_out(product: str, quantity_to_buy: float = 1):
-    """Remove a depleted product from the inventory and add it to the shopping list."""
+    """Remove a depleted product and add it to shopping, rolling back on failure."""
 
     removed = None
+    removed_quantity = 0
 
-    try:
-        existing = inventory.search(product)
+    with inventory.lock():
+        try:
+            existing = inventory.search(product)
+            if existing:
+                target = existing[0]
+                removed_quantity = float(target.get("quantity", 1) or 1)
+                removed = inventory.remove(target["name"], removed_quantity, target["location"])
+        except ValueError:
+            pass
 
-        if existing:
-            removed = inventory.remove(existing[0]["name"], existing[0].get("quantity", 1) or 1, existing[0]["location"])
-    except ValueError:
-        pass
-
-    # Use the name it already had in the inventory, if it was there.
-    name = removed["name"] if removed else str(product).strip()
-
-    in_shopping = shopping.add(name, quantity_to_buy)
+        name = removed["name"] if removed else str(product).strip()
+        try:
+            in_shopping = shopping.add(name, quantity_to_buy)
+        except Exception:
+            if removed and removed_quantity:
+                inventory.add(removed["name"], removed_quantity, removed["location"])
+            raise
 
     return {
         "added_to_shopping": in_shopping,
@@ -100,16 +106,25 @@ def ran_out(product: str, quantity_to_buy: float = 1):
     },
 )
 def remove_from_inventory(name: str, quantity: float = 1, location: str = None):
-    """Take a product out of the inventory."""
+    """Take units out of inventory and restock the shopping list safely at zero."""
 
-    result = inventory.remove(name, quantity, location)
+    with inventory.lock():
+        before = inventory.search(name)
+        target = next((item for item in before if not location or item.get("location") == inventory.normalize_location(location)), None)
+        available = float(target.get("quantity", 1) or 1) if target else 0
+        result = inventory.remove(name, quantity, location)
 
-    # Nothing left: add it to the shopping list to restock it.
-    if result.get("remaining_quantity") == 0:
-        shopping.add(result["name"], 1)
-        result["added_to_shopping"] = True
+        if result.get("remaining_quantity") == 0:
+            removed_quantity = min(float(quantity), available)
+            try:
+                shopping.add(result["name"], 1)
+            except Exception:
+                if removed_quantity:
+                    inventory.add(result["name"], removed_quantity, result["location"])
+                raise
+            result["added_to_shopping"] = True
 
-    return result
+        return result
 
 
 @tool(

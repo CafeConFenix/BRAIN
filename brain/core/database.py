@@ -140,12 +140,14 @@ class Database:
             with closing(self._open()) as connection, connection:
                 connection.executescript(SCHEMA)
 
-            _initialized.add(key)
-
             try:
                 self._migrate_json()
             except Exception as error:  # a failed migration must never stop BRAIN from starting
                 print(t("[BRAIN] Could not migrate the old data to SQLite: {0}", error))
+            else:
+                # Mark ready only after the migration completed. A transient
+                # failure is retried by the next connect() in this process.
+                _initialized.add(key)
 
     # ------------------------------------------------------------------
     # Migration from the old JSON files
