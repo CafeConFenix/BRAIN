@@ -28,6 +28,12 @@ class TestDataManager(unittest.TestCase):
 
         self.assertIn("Más café", text)
 
+    def test_save_path_uses_atomic_json_writer(self):
+        path = Path(self.folder.name) / "settings" / "nested.json"
+        self.data.save_path(path, {"ok": True})
+        self.assertEqual(self.data.read_path(path, {}), {"ok": True})
+        self.assertEqual(list(path.parent.glob("*.tmp")), [])
+
     def test_add_record(self):
         self.data.add_record("health", "weight", {"weight": 80})
         self.data.add_record("health", "weight", {"weight": 81})
