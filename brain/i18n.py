@@ -91,14 +91,10 @@ def system_language() -> str:
 
 
 def saved_language() -> Optional[str]:
-    from brain.core.data_manager import DataManager
-
     try:
-        data = DataManager().read_path(_settings_file(), {})
-    except OSError:
+        return _normalize(json.loads(_settings_file().read_text(encoding="utf-8")).get("language"))
+    except (OSError, ValueError, AttributeError):
         return None
-
-    return _normalize(data.get("language")) if isinstance(data, dict) else None
 
 
 def resolve() -> str:
