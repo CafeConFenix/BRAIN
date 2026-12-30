@@ -161,6 +161,14 @@ class DataManager:
     # Public API
     # ------------------------------------------------------------------
 
+    def read_path(self, path, default=None):
+        """Read JSON at an explicit internal data path using the shared lock/cache."""
+        return self._read(Path(path), default)
+
+    def save_path(self, path, data):
+        """Atomically write JSON at an explicit internal data path."""
+        self._write(Path(path), data)
+
     def save(self, category: str, file: str, data: dict):
         path = self.base / category / f"{file}.json"
         self._write(path, data)
