@@ -93,7 +93,7 @@ class Config:
     - BRAIN_MODEL:      model to use (default, the best one installed).
     - BRAIN_THINK:      1 to turn on Qwen3's "think mode" (slower).
     - BRAIN_CONTEXT:    the AI's memory size in tokens (default 16384).
-    - BRAIN_PORT:      web interface port (default 8765).
+    - BRAIN_PORT:      the web interface port (default 8765).
     - BRAIN_HOST:      address the web server listens on (default 127.0.0.1,
                         local-only; a Docker container sets this to 0.0.0.0
                         so the port mapping can reach it).
@@ -119,43 +119,28 @@ class Config:
 
     PERSONALITY = PROJECT / "data" / "knowledge" / "personality.md"
 
-    # The personality BRAIN ships with. If the one above (the user's own)
-    # exists, that one wins.
+    # The personality BRAIN ships with. If the one above (the user's own) exists, that one wins.
     BASE_PERSONALITY = ROOT / "core" / "personality_base.md"
 
-    # 127.0.0.1 instead of "localhost": on Windows "localhost" usually
-    # resolves to IPv6 (::1) first, and Ollama listens on IPv4.
+    # 127.0.0.1 instead of "localhost": on Windows "localhost" usually resolves to IPv6 (::1) first.
     OLLAMA_URL = _url_ollama()
 
-    # Which AI engine to use:
-    #   auto   (default) - Ollama if it is already running, otherwise BRAIN's
-    #           own bundled engine (downloaded automatically, no separate install).
-    #   ollama  - always use Ollama (fails if it is not running).
-    #   local   - always use BRAIN's own bundled engine.
+    # Which AI engine to use: auto (default), ollama or local.
     AI_ENGINE = env("BRAIN_AI_ENGINE", "auto").strip().lower()
 
     # Empty = choose automatically among the installed models.
     MODEL = env("BRAIN_MODEL", "").strip()
 
     THINK = _env_bool("BRAIN_THINK", False)
-
-    # The AI's working memory (tokens). Ollama defaults to 4096. BRAIN's own
-    # tool descriptions alone take up about 5,000 tokens, so at 8192 the
-    # model used to lose its instructions and answer with nothing.
     CONTEXT = _env_int("BRAIN_CONTEXT", 16384)
-
     WEB_PORT = _env_int("BRAIN_PORT", 8765)
-
-    # BRAIN is local-only for this release. Remote/mobile access will be added later.
     WEB_HOST = env("BRAIN_HOST", "127.0.0.1").strip() or "127.0.0.1"
-
     POLL_SECONDS = max(10, _env_int("BRAIN_POLL_SECONDS", 120))
-
     SCHEDULER = _env_bool("BRAIN_SCHEDULER", True)
 
     # Model downloaded by the installer / the first-run assistant.
     DEFAULT_MODEL = "qwen3:4b"
 
-    VERSION = "2.8.9"
+    VERSION = "2.8.10"
 
     NAME = "BRAIN"
