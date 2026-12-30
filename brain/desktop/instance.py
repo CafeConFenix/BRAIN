@@ -6,7 +6,6 @@ user opens BRAIN again, the second copy detects that the first one is still
 alive, asks it to show its window, and closes itself.
 """
 
-import json
 import os
 import urllib.request
 from pathlib import Path
@@ -24,7 +23,11 @@ def port_running() -> Optional[int]:
 
     from brain.core.data_manager import DataManager
 
-    data = DataManager().read_path(_file(), {})
+    try:
+        data = DataManager().read_path(_file(), {})
+    except OSError:
+        return None
+
     try:
         port = int(data.get("port", 0)) if isinstance(data, dict) else 0
     except (TypeError, ValueError):
