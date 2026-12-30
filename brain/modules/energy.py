@@ -167,25 +167,24 @@ class Energy(ModuleBase):
     def configure_tariff(self, buy=None, sell=None):
         """Electricity price in euros per kWh: what you pay (buy) and what you are paid for surplus (sell)."""
 
-        data = self.data.read_module(self.name)
-        tariff = dict(data.get("tariff") or {})
+        with self.lock():
+            data = self.data.read_module(self.name)
+            tariff = dict(data.get("tariff") or {})
 
-        for key, value in (("buy", buy), ("sell", sell)):
-            if value in (None, ""):
-                continue
+            for key, value in (("buy", buy), ("sell", sell)):
+                if value in (None, ""):
+                    continue
 
-            number = float(str(value).replace(",", "."))
+                number = float(str(value).replace(",", "."))
+                if not 0 < number <= 5:
+                    raise ValueError(t("The {0} price must be greater than 0 and in euros per kWh (for example 0.15).", key))
+                tariff[key] = round(number, 4)
 
-            if not 0 < number <= 5:
-                raise ValueError(t("The {0} price must be greater than 0 and in euros per kWh (for example 0.15).", key))
+            if not tariff:
+                raise ValueError(t("Give at least the price you pay for electricity (euros per kWh)."))
 
-            tariff[key] = round(number, 4)
-
-        if not tariff:
-            raise ValueError(t("Give at least the price you pay for electricity (euros per kWh)."))
-
-        data["tariff"] = tariff
-        self.data.save_module(self.name, data)
+            data["tariff"] = tariff
+            self.data.save_module(self.name, data)
 
         return tariff
 
