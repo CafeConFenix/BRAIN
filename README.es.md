@@ -20,7 +20,7 @@ BRAIN no controla cerraduras, puertas de garaje ni alarmas.
 ## Instalación en Windows
 
 1. Descarga el repositorio como ZIP y descomprímelo.
-2. Ejecuta en PowerShell: `powershell -ExecutionPolicy Bypass -File .\\scripts\\instalar.ps1` para preparar Python y un modelo de IA compatible.
+2. Ejecuta en PowerShell: `powershell -ExecutionPolicy Bypass -File .\scripts\instalar.ps1` para preparar Python y un modelo de IA compatible.
 3. Abre BRAIN desde el acceso directo creado.
 
 También puedes ejecutar `instalador/crear_setup.ps1` desde PowerShell para construir un instalador gráfico. Esa compilación debe hacerse en Windows con Inno Setup instalado.
