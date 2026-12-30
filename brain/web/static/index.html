@@ -1164,7 +1164,7 @@ function interruptor(d) {
     const nuevo = estadoDesconocido ? true : b.getAttribute("aria-checked") !== "true";
     b.setAttribute("aria-checked", nuevo ? "true" : "false");   // se ve al instante
     dispositivosOcupados = Date.now();
-    try { await enviarJSON("/api/device", { entity: d.entity, on: nuevo }); setTimeout(refrescarDispositivos, 900); }
+    try { await enviarJSON("/api/device", { entity: d.entity, on: nuevo }); setTimeout(refrescarDispositivos, 1700); }
     catch (e) { b.setAttribute("aria-checked", nuevo ? "false" : "true"); aviso(d.name + ": " + e.message, true); }
   });
   return b;
