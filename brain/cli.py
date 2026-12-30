@@ -36,8 +36,8 @@ def prepare_ai(brain, interactive=True):
         if is_ollama and find_executable() is None:
             if os.name == "nt":
                 return False, t(
-                    "I can't find Ollama on this computer. Run INSTALL.bat "
-                    "(or install it from https://ollama.com/download) and open BRAIN again."
+                    "I can't find Ollama on this computer. Install Ollama from "
+                    "and open BRAIN again."
                 )
 
             return False, t(
@@ -205,7 +205,7 @@ def diagnose(brain):
 
         recommended = recommend_model(levels=levels)
         print(f"{t('Your computer')}    : {recommended['hardware'].summary()}")
-        print(t("Ideal model     : {0} (install it with MEJORAR_IA.bat)", recommended["label"]))
+        print(t("Ideal model     : {0} (install it from Settings or run python main.py --upgrade-model)", recommended["label"]))
     except Exception as error:
         print(t("Your computer    : I could not measure it ({0})", error))
 
@@ -494,7 +494,7 @@ def upgrade_model(brain, auto=False):
 
         if not ollama.start_server(wait=90):
             if is_ollama:
-                print(f"[{t('Error')}] " + t("I can't start Ollama. Run INSTALL.bat or open it from the Start menu."))
+                print(f"[{t('Error')}] " + t("I can't start Ollama. Open it from the Start menu or install it from https://ollama.com/download."))
             else:
                 print(f"[{t('Error')}] " + t("I can't prepare BRAIN's own AI engine. Check your internet connection and try again."))
 
@@ -531,7 +531,7 @@ def upgrade_model(brain, auto=False):
         if correct:
             if is_ollama and not _appears_in_ollama(ollama, candidate):
                 print(t("[!] Ollama says it downloaded {0} but I don't see it in its list.", candidate))
-                print("    " + t("There may be two different copies of Ollama on this PC. Run DIAGNOSTICS.bat and send me what it shows."))
+                print("    " + t("There may be two different copies of Ollama on this PC. Run python main.py --diagnose and send me what it shows."))
                 return 1
 
             save_model(candidate)
