@@ -319,7 +319,7 @@ class Ollama:
                     )
                 )
         else:
-            # First the model "MEJORAR_IA.bat" chose (if still installed).
+            # First the model selected by BRAIN (if still installed).
             saved = read_saved_model()
 
             if saved:
@@ -341,7 +341,7 @@ class Ollama:
                 raise OllamaError(
                     t(
                         "Ollama has no model installed. "
-                        "Run INSTALL.bat or type: ollama pull qwen3:4b"
+                        "Install Ollama or type: ollama pull qwen3:4b"
                     )
                 )
 
