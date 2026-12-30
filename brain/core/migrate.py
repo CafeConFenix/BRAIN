@@ -242,29 +242,26 @@ def run(base) -> bool:
     if key in _done:
         return False
 
-    _done.add(key)
-
     if not base.is_dir() or (base / MARKER).exists():
+        _done.add(key)
         return False
 
     tables = _tables()
 
     if not _looks_old(base, tables):
-        try:
-            (base / MARKER).write_text(json.dumps({"layout": LAYOUT}), encoding="utf-8")
-        except OSError:
-            pass
-
+        # If the marker cannot be written, do not memoize completion: a later
+        # startup must be able to retry instead of silently skipping the work.
+        (base / MARKER).write_text(json.dumps({"layout": LAYOUT}), encoding="utf-8")
+        _done.add(key)
         return False
 
+    # Only mark this data directory complete after every migration step and
+    # the final marker have succeeded. Each conversion step is idempotent, so
+    # an interrupted migration can safely be retried on the next startup.
     _save_copy(base)
     _rename_tree(base, tables["FOLDERS"])
     _migrate_json(base, tables)
     _migrate_sqlite(base / "brain.db", tables)
-
-    try:
-        (base / MARKER).write_text(json.dumps({"layout": LAYOUT}), encoding="utf-8")
-    except OSError:
-        pass
-
+    (base / MARKER).write_text(json.dumps({"layout": LAYOUT}), encoding="utf-8")
+    _done.add(key)
     return True
