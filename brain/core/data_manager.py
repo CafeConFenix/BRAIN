@@ -175,9 +175,12 @@ class DataManager:
 
     def remove(self, category: str, file: str):
         path = self.base / category / f"{file}.json"
-
-        if path.exists():
-            path.unlink()
+        with self._path_lock(path):
+            try:
+                path.unlink()
+            except FileNotFoundError:
+                return
+            self._cache.pop(path, None)
 
     def read_module(self, module: str):
         path = self.base / module / f"{module}.json"
