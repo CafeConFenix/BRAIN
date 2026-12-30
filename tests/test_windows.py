@@ -57,7 +57,7 @@ class TestWindows(unittest.TestCase):
 
     def test_scripts_de_windows_son_ascii(self):
         # Con ñ o tildes, el CMD y PowerShell 5 los leerían mal en algunos equipos.
-        for patron in ("*.bat", "scripts/*.ps1"):
+        for patron in ("scripts/*.ps1", "instalador/*.ps1"):
             for file in PROJECT.glob(patron):
                 content = file.read_bytes()
 
@@ -96,11 +96,11 @@ class TestWindows(unittest.TestCase):
 
                 depth += clean.count("(") - clean.count(")")
 
-    def test_exist_los_launchers(self):
-        for name in ("INSTALAR.bat", "INICIAR.bat", "INICIAR_CONSOLA.bat", "DIAGNOSTICO.bat"):
+    def test_exist_los_lanzadores_power_shell(self):
+        for name in ("scripts/instalar.ps1", "instalador/crear_setup.ps1", "instalador/preparar_ollama.ps1"):
             self.assertTrue((PROJECT / name).exists(), name)
 
-        self.assertTrue((PROJECT / "scripts" / "instalar.ps1").exists())
+        self.assertEqual(list(PROJECT.glob("*.bat")), [])
 
 
 if __name__ == "__main__":
