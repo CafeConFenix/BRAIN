@@ -5,7 +5,6 @@ tests
 docs
 scripts
 instalador
-*.bat
 *.ps1
 *.iss
 __pycache__
