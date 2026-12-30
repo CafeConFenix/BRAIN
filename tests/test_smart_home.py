@@ -266,6 +266,13 @@ class TestTuyaCatalog(CaseTuyaLocal):
     def test_connected_without_home_assistant(self):
         self.assertTrue(self.dom.connected())
 
+    def test_device_selector_does_not_scan_or_poll_tuya_devices(self):
+        fake = sys.modules["tinytuya"]
+        fake.scanner.devices.side_effect = AssertionError("picker must not scan the LAN")
+        result = self.dom.configurable_devices()
+        entities = {d["entity"] for group in result["groups"] for d in group["devices"]}
+        self.assertEqual(entities, {"tuya.plug1", "tuya.bulb1"})
+        fake.scanner.devices.assert_not_called()
     def test_device_selector_lists_tuya_devices_without_home_assistant(self):
         # Same data contract consumed by /api/config/devices and the picker dialog.
         result = self.dom.configurable_devices()
