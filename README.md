@@ -116,7 +116,7 @@ Hardware: any PC that can run a 4B model works (8 GB RAM); a 12 GB+ NVIDIA GPU u
 
 No terminal, no `pip`, no config files.
 
-**Release status:** BRAIN is being reset to version 0.2.8. The release installer will be published only after the Windows test workflow passes. To install from source, run PowerShell as your user and execute `powershell -ExecutionPolicy Bypass -File .\\scripts\\instalar.ps1`.
+**Release status:** BRAIN is being reset to version 0.2.8. The release installer will be published only after the Windows test workflow passes. To install from source, run PowerShell as your user and execute `powershell -ExecutionPolicy Bypass -File .\scripts\instalar.ps1`.
 
 1. Download the repository ZIP and extract it.
 2. Run the PowerShell installer above. It prepares Python, selects a suitable AI model and creates the BRAIN shortcuts.
