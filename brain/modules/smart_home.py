@@ -320,19 +320,45 @@ class SmartHome(ModuleBase):
         hidden = self.hidden()
         groups = {}
 
-        for gadget in self._load_catalog(ttl=15, include_hidden=True):
-            if gadget["domain"] not in CONTROLLABLE:
-                continue
+        # The picker only needs stable metadata. Do not reuse _full_catalog():
+        # its Tuya path performs a UDP discovery and reads every device status
+        # sequentially, which can leave the modal showing "Loading devices..."
+        # for a long time (or indefinitely on an unresponsive device).
+        client = self.ha
+        states = client.states() if client.configured else []
+        areas = client.areas() if client.configured else {}
 
-            room = gadget["room"] or _no_room()
-            groups.setdefault(room, []).append(
-                {
-                    "entity": gadget["entity"],
-                    "name": gadget["name"],
-                    "kind": gadget["domain"],
-                    "visible": gadget["entity"] not in hidden,
-                }
-            )
+        for state in states:
+            entity = state.get("entity_id", "")
+            domain = entity.split(".", 1)[0]
+            attributes = state.get("attributes") or {}
+            if domain not in CONTROLLABLE or attributes.get("hidden"):
+                continue
+            if domain == "cover" and attributes.get("device_class") in FORBIDDEN_COVERS:
+                continue
+            name = attributes.get("friendly_name") or entity
+            room = areas.get(entity, "") or _no_room()
+            groups.setdefault(room, []).append({
+                "entity": entity, "name": name, "kind": domain,
+                "visible": entity not in hidden,
+            })
+
+        # Tuya devices are selectable from their synchronized account metadata.
+        # No LAN scan or device status request is needed to choose visibility.
+        if tuya_local.linked():
+            for device in tuya_local.read_devices():
+                domain = TUYA_DOMAIN_BY_CATEGORY.get(device.get("category"))
+                device_id = str(device.get("id", "")).strip()
+                if domain not in CONTROLLABLE or not device_id:
+                    continue
+                entity = "tuya." + device_id
+                room = _no_room()
+                groups.setdefault(room, []).append({
+                    "entity": entity,
+                    "name": str(device.get("name") or entity),
+                    "kind": domain,
+                    "visible": entity not in hidden,
+                })
 
         items = [
             {"room": h, "devices": sorted(groups[h], key=lambda d: normalize(d["name"]))}
