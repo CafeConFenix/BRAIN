@@ -73,6 +73,9 @@ class TestDataManager(unittest.TestCase):
 
     def test_instancias_comparten_lock_y_no_pierden_registros(self):
         managers = [DataManager() for _ in range(6)]
+        target = managers[0].base / "concurrent" / "concurrent.json"
+        shared_lock = managers[0]._path_lock(target)
+        self.assertTrue(all(manager._path_lock(target) is shared_lock for manager in managers))
 
         def add(index):
             manager = managers[index % len(managers)]
