@@ -334,17 +334,16 @@ class TestTuyaCatalog(CaseTuyaLocal):
         self.assertIn("Salon plug", names)
         self.assertIn("Kitchen bulb", names)
         self.assertEqual(names["Salon plug"]["kind"], "switch")
-        self.assertEqual(names["Salon plug"]["on"], False)
+        self.assertIsNone(names["Salon plug"]["on"])
+        self.assertTrue(names["Salon plug"]["control_available"])
+        self.assertEqual(names["Salon plug"]["state"], "unknown")
         self.assertEqual(names["Kitchen bulb"]["kind"], "light")
-        self.assertEqual(names["Kitchen bulb"]["on"], True)
-        self.assertEqual(names["Kitchen bulb"]["brightness_pct"], 50)  # dp 500/1000 -> 128/255 -> 50%
+        self.assertIsNone(names["Kitchen bulb"]["on"])
+        self.assertTrue(names["Kitchen bulb"]["control_available"])
 
-    def test_missing_udp_broadcast_uses_saved_ip_without_a_second_scan(self):
+    def test_panel_does_not_depend_on_udp_broadcast_for_visibility(self):
         fake = sys.modules["tinytuya"]
-        fake.scanner.devices.side_effect = None
-        fake.scanner.devices.return_value = {
-            "plug1": {"ip": "192.168.1.50", "version": 3.3},
-        }
+        fake.scanner.devices.side_effect = AssertionError("dashboard visibility must not depend on UDP")
         self.dom.forget_catalog()
 
         panel = self.dom.panel()
@@ -352,9 +351,8 @@ class TestTuyaCatalog(CaseTuyaLocal):
 
         self.assertIn("Salon plug", names)
         self.assertIn("Kitchen bulb", names)
-        fake.scanner.devices.assert_called_once()
+        fake.scanner.devices.assert_not_called()
         fake.find_device.assert_not_called()
-        self.assertEqual(fake.scanner.devices.call_args.kwargs["wantids"], ("plug1", "bulb1"))
 
     def test_tuya_and_home_assistant_devices_coexist(self):
         self.ha = FakeHomeAssistant()
