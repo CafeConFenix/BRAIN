@@ -5,13 +5,13 @@ No hace falta saber programar. Necesitas Windows 10 u 11, conexión a internet (
 ## 1. Instalar (solo una vez)
 
 1. Descomprime la carpeta de BRAIN donde quieras (por ejemplo `C:\BRAIN`). **No la uses desde dentro del ZIP**: primero hay que extraerla.
-2. Haz doble clic en **`INSTALAR.bat`**.
+2. Haz doble clic en **`powershell -ExecutionPolicy Bypass -File .\scripts\instalar.ps1`**.
    * Si Windows muestra *"Windows protegió su PC"*: pulsa **Más información** y después **Ejecutar de todas formas**. Es normal con archivos descargados.
    * Si pide permiso para instalar programas, acepta.
 3. Espera. La primera vez tarda **entre 5 y 20 minutos** porque descarga Python, Ollama y el modelo de IA (unos 2,5 GB). No cierres la ventana.
 4. Al terminar verás un mensaje verde y se habrá creado un icono **BRAIN** en el escritorio.
 
-El instalador mide tu PC (memoria, tarjeta gráfica NVIDIA y espacio en disco) y descarga el mejor modelo de IA que le cabe, de 2,5 a 18 GB según el equipo. Si algún día cambias de PC o de tarjeta gráfica, haz doble clic en **`MEJORAR_IA.bat`** y BRAIN elegirá de nuevo.
+El instalador mide tu PC (memoria, tarjeta gráfica NVIDIA y espacio en disco) y descarga el mejor modelo de IA que le cabe, de 2,5 a 18 GB según el equipo. Si algún día cambias de PC o de tarjeta gráfica, haz doble clic en **`python main.py --upgrade-model`** y BRAIN elegirá de nuevo.
 
 ## 2. Usar BRAIN
 
@@ -20,7 +20,7 @@ Haz doble clic en el icono **BRAIN** del escritorio (o del menú Inicio).
 * BRAIN se abre en una **pestaña nueva de tu navegador habitual**. Ya no aparece en una ventana independiente sin pestañas.
 * Junto al reloj de Windows aparece el **icono de BRAIN** (si no lo ves, pulsa la flechita ^ de la barra de tareas). Cerrar la pestaña no detiene BRAIN: sigue en la bandeja y los avisos continúan sonando. Pulsa el icono → *Abrir BRAIN* para abrir otra pestaña.
 * Clic derecho en el icono: *Abrir BRAIN*, *Silenciar / activar avisos*, *Arrancar con Windows (sí / no)* y *Salir de BRAIN*.
-* Para cerrar BRAIN del todo, usa el menú del icono → *Salir de BRAIN*, Ajustes → *Cerrar BRAIN del todo*, o haz doble clic en `CERRAR_BRAIN.bat`.
+* Para cerrar BRAIN del todo, usa el menú del icono → *Salir de BRAIN*, Ajustes → *Cerrar BRAIN del todo*, o haz doble clic en `python main.py --close`.
 * Si BRAIN ya está abierto, al iniciarlo otra vez se reutiliza el mismo servidor y se abre otra pestaña, sin arrancar una segunda copia.
 
 ### Sonidos de los avisos
@@ -55,7 +55,7 @@ Pulsa 🎤 y habla; BRAIN envía lo que dices cuando haces una pausa.
 
 La casilla «Leer las respuestas en voz alta» hace que BRAIN hable.
 
-Si prefieres la ventana negra sin navegador, usa **`INICIAR_CONSOLA.bat`**.
+Si prefieres la ventana negra sin navegador, usa **`python main.py --console`**.
 
 ## 3. Dónde se guardan tus datos
 
@@ -63,20 +63,20 @@ En la carpeta `datos` dentro de BRAIN, como archivos de texto. Para hacer una **
 
 ## 4. Si algo falla
 
-Haz doble clic en **`DIAGNOSTICO.bat`**: te dice qué está instalado y qué no.
+Haz doble clic en **`python main.py --diagnose`**: te dice qué está instalado y qué no.
 
 | Síntoma | Solución |
 | --- | --- |
-| «No encuentro Python» | Ejecuta `INSTALAR.bat`. Si lo acabas de instalar, cierra todo y vuelve a intentarlo. |
-| «No encuentro Ollama» / «Ollama apagado» | Ejecuta `INSTALAR.bat`, o abre **Ollama** desde el menú Inicio y espera unos segundos. |
+| «No encuentro Python» | Ejecuta `powershell -ExecutionPolicy Bypass -File .\scripts\instalar.ps1`. Si lo acabas de instalar, cierra todo y vuelve a intentarlo. |
+| «No encuentro Ollama» / «Ollama apagado» | Ejecuta `powershell -ExecutionPolicy Bypass -File .\scripts\instalar.ps1`, o abre **Ollama** desde el menú Inicio y espera unos segundos. |
 | «IA no disponible» al abrir | Espera: la primera vez Ollama tarda hasta un minuto en arrancar. BRAIN lo reintenta solo; también puedes pulsar **Reintentar**. |
-| «Ollama funciona pero no tiene ningún modelo» | Pulsa el botón **Descargar IA** que aparece en el aviso (o ejecuta `MEJORAR_IA.bat`). Si vuelve a pasar, ejecuta `DIAGNOSTICO.bat`: dice qué ve `ollama list` y qué programa usa el puerto de Ollama. |
+| «Ollama funciona pero no tiene ningún modelo» | Pulsa el botón **Descargar IA** que aparece en el aviso (o ejecuta `python main.py --upgrade-model`). Si vuelve a pasar, ejecuta `python main.py --diagnose`: dice qué ve `ollama list` y qué programa usa el puerto de Ollama. |
 | Las respuestas tardan muchísimo | Tu PC es justo para ese modelo. Abre una consola (`cmd`) y escribe `ollama pull qwen3:4b`; BRAIN usará el que tenga instalado. |
 | El navegador muestra «Sin conexión con BRAIN» | La ventana negra se ha cerrado. Vuelve a abrir BRAIN. |
-| El antivirus bloquea algo | Los `.bat` son texto plano y puedes abrirlos con el Bloc de notas para comprobarlos. Añade la carpeta de BRAIN a las excepciones si hace falta. |
+| El antivirus bloquea algo | El instalador PowerShell es un script de texto plano; puedes revisarlo antes de ejecutarlo. Añade la carpeta de BRAIN a las excepciones si hace falta. |
 | El puerto 8765 está ocupado | BRAIN prueba solo con los siguientes puertos; mira la dirección que muestra la ventana negra. |
 
-Si nada de esto funciona, copia el texto de la ventana negra (o el de `DIAGNOSTICO.bat`) y pide ayuda con él.
+Si nada de esto funciona, copia el texto de la ventana negra (o el de `python main.py --diagnose`) y pide ayuda con él.
 
 ## 5. Controlar las luces y la casa
 
@@ -84,15 +84,15 @@ Mira la guía [`SMART_HOME_GUIDE.md`](SMART_HOME_GUIDE.md). Home Assistant es op
 
 ## 6. Cambiar de modelo (opcional)
 
-Lo normal es usar `MEJORAR_IA.bat`. Si prefieres otro, abre `cmd` y escribe `ollama pull nombre-del-modelo`. BRAIN usa automáticamente el mejor que encuentre instalado. Para forzar uno: `setx BRAIN_MODEL qwen3:8b` y vuelve a abrir BRAIN.
+Lo normal es usar `python main.py --upgrade-model`. Si prefieres otro, abre `cmd` y escribe `ollama pull nombre-del-modelo`. BRAIN usa automáticamente el mejor que encuentre instalado. Para forzar uno: `setx BRAIN_MODEL qwen3:8b` y vuelve a abrir BRAIN.
 
 ## 7. Instalador `instalbrain (versión).exe` y desinstalar
 
-Si quieres un instalador con asistente (pantallas de «Siguiente», sin ventana negra), haz doble clic en **`CREAR_SETUP.bat`**. Tarda un par de minutos (necesita internet solo en ese PC) y deja un archivo **`instalbrain (1.0.6).exe`** en la misma carpeta. Cópialo a cualquier PC con Windows y haz doble clic: **lleva Python dentro**, así que no hay que instalar nada más. El asistente te deja elegir si quieres el icono del escritorio, que BRAIN se abra al turn_on el ordenador y si instala Ollama (la IA). BRAIN se instala en `%LOCALAPPDATA%\BRAIN`. Si lo ejecutas sobre una versión anterior, la actualiza **sin borrar tus datos**.
+Si quieres un instalador con asistente (pantallas de «Siguiente»), ejecuta **`instalador/crear_setup.ps1`** desde PowerShell. Tarda un par de minutos (necesita internet solo en ese PC) y deja un archivo **`instalbrain (1.0.6).exe`** en la misma carpeta. Cópialo a cualquier PC con Windows y haz doble clic: **lleva Python dentro**, así que no hay que instalar nada más. El asistente te deja elegir si quieres el icono del escritorio, que BRAIN se abra al turn_on el ordenador y si instala Ollama (la IA). BRAIN se instala en `%LOCALAPPDATA%\BRAIN`. Si lo ejecutas sobre una versión anterior, la actualiza **sin borrar tus datos**.
 
-La primera vez que abras BRAIN te ofrece, con un botón, descargar el modelo de IA que mejor encaja con tu ordenador (es lo único que tarda). Un detalle: con el Python incluido no se puede instalar el reconocimiento de voz (necesita `pip`); si quieres voz, usa `INSTALAR.bat`.
+La primera vez que abras BRAIN te ofrece, con un botón, descargar el modelo de IA que mejor encaja con tu ordenador (es lo único que tarda). Un detalle: con el Python incluido no se puede instalar el reconocimiento de voz (necesita `pip`); si quieres voz, usa `powershell -ExecutionPolicy Bypass -File .\scripts\instalar.ps1`.
 
-Para desinstalar: *Configuración → Aplicaciones → BRAIN → Desinstalar*. Te pregunta si quieres borrar también tus datos (despensa, compra, conversaciones, copias). Python y Ollama no se tocan; quítalos desde Aplicaciones si ya no los quieres. (Si instalaste con `INSTALAR.bat`, basta con borrar la carpeta de BRAIN y los iconos.)
+Para desinstalar: *Configuración → Aplicaciones → BRAIN → Desinstalar*. Te pregunta si quieres borrar también tus datos (despensa, compra, conversaciones, copias). Python y Ollama no se tocan; quítalos desde Aplicaciones si ya no los quieres. (Si instalaste con `powershell -ExecutionPolicy Bypass -File .\scripts\instalar.ps1`, basta con borrar la carpeta de BRAIN y los iconos.)
 
 ## 8. Desde el móvil u otro ordenador
 
