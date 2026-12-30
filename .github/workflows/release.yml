@@ -109,7 +109,13 @@ jobs:
           # Remove old semantic-version tags, but leave the newly published tag.
           $tags = Invoke-RestMethod -Uri "$base/tags?per_page=100" -Headers $headers
           foreach ($tag in $tags) {
-            if ($tag.name -ne $env:KEEP_TAG -and $tag.name -match '^v?\\d+\\.\\d+\\.\\d+(?:[-+].*)?) {
+            if ($tag.name -ne $env:KEEP_TAG -and $tag.name -match '^v?\d+\.\d+\.\d+(?:[-+].*)?
+              $encodedTag = [uri]::EscapeDataString($tag.name)
+              Write-Host "Deleting old version tag $($tag.name)"
+              Invoke-RestMethod -Method Delete -Uri "$base/git/refs/tags/$encodedTag" -Headers $headers
+            }
+          }
+) {
               $encodedTag = [uri]::EscapeDataString($tag.name)
               Write-Host "Deleting old version tag $($tag.name)"
               Invoke-RestMethod -Method Delete -Uri "$base/git/refs/tags/$encodedTag" -Headers $headers
