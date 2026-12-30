@@ -123,12 +123,9 @@ def set_language(code, persist: bool = True) -> str:
     _current = chosen
 
     if persist:
-        try:
-            file = _settings_file()
-            file.parent.mkdir(parents=True, exist_ok=True)
-            file.write_text(json.dumps({"language": chosen}), encoding="utf-8")
-        except OSError:
-            pass
+        from brain.core.data_manager import DataManager
+
+        DataManager().save_path(_settings_file(), {"language": chosen})
 
     return chosen
 

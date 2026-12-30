@@ -83,8 +83,8 @@
 
 # Windows
 
-- [x] Instalador de un clic (`INSTALAR.bat`)
-- [x] Lanzadores `INICIAR.bat`, `INICIAR_CONSOLA.bat`, `DIAGNOSTICO.bat`
+- [x] Instalador PowerShell (`scripts/instalar.ps1`)
+- [x] Modos de arranque desde Python (`--desktop`, `--console`, `--diagnose`)
 - [x] Interfaz web local
 - [ ] Arranque automático con Windows
 - [ ] Aplicación de bandeja del sistema

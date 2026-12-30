@@ -90,7 +90,7 @@ def _rename_tree(base: Path, names: dict) -> None:
         try:
             path.rename(target)
         except OSError:
-            pass
+            raise
 
 
 def _convert(value, keys: dict, values: dict, raw: set):
@@ -131,7 +131,7 @@ def _migrate_json(base: Path, tables: dict) -> None:
 
         try:
             original = json.loads(path.read_text(encoding="utf-8-sig"))
-        except (OSError, ValueError):
+        except json.JSONDecodeError:
             continue
 
         converted = _convert(original, tables["KEYS"], tables["VALUES"], tables["RAW"])
@@ -140,7 +140,7 @@ def _migrate_json(base: Path, tables: dict) -> None:
             try:
                 path.write_text(json.dumps(converted, ensure_ascii=False, indent=2), encoding="utf-8")
             except OSError:
-                pass
+                raise
 
 
 def _migrate_sqlite(database: Path, tables: dict) -> None:
@@ -177,7 +177,7 @@ def _migrate_sqlite(database: Path, tables: dict) -> None:
                 for old, new in mapping.items():
                     con.execute(f'UPDATE "{table}" SET "{column}" = ? WHERE "{column}" = ?', (new, old))
     except sqlite3.Error:
-        pass
+        raise
 
 
 def _save_copy(base: Path) -> None:
@@ -195,7 +195,7 @@ def _save_copy(base: Path) -> None:
                 if path.is_file() and "backups" not in relative.parts and (path.suffix in (".json", ".md", ".db") or path.name == "brain.instancia"):
                     archive.write(path, str(relative))
     except OSError:
-        pass
+        raise
 
 
 def _looks_old(base: Path, tables: dict) -> bool:
@@ -216,7 +216,7 @@ def _looks_old(base: Path, tables: dict) -> bool:
 
             return bool(existing & set(tables["SQL_TABLES"]))
         except sqlite3.Error:
-            return False
+            raise
 
     return False
 
@@ -242,29 +242,26 @@ def run(base) -> bool:
     if key in _done:
         return False
 
-    _done.add(key)
-
     if not base.is_dir() or (base / MARKER).exists():
+        _done.add(key)
         return False
 
     tables = _tables()
 
     if not _looks_old(base, tables):
-        try:
-            (base / MARKER).write_text(json.dumps({"layout": LAYOUT}), encoding="utf-8")
-        except OSError:
-            pass
-
+        # If the marker cannot be written, do not memoize completion: a later
+        # startup must be able to retry instead of silently skipping the work.
+        (base / MARKER).write_text(json.dumps({"layout": LAYOUT}), encoding="utf-8")
+        _done.add(key)
         return False
 
+    # Only mark this data directory complete after every migration step and
+    # the final marker have succeeded. Each conversion step is idempotent, so
+    # an interrupted migration can safely be retried on the next startup.
     _save_copy(base)
     _rename_tree(base, tables["FOLDERS"])
     _migrate_json(base, tables)
     _migrate_sqlite(base / "brain.db", tables)
-
-    try:
-        (base / MARKER).write_text(json.dumps({"layout": LAYOUT}), encoding="utf-8")
-    except OSError:
-        pass
-
+    (base / MARKER).write_text(json.dumps({"layout": LAYOUT}), encoding="utf-8")
+    _done.add(key)
     return True

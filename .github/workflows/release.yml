@@ -9,7 +9,7 @@ on:
       version:
         description: "Release version (must match brain/core/config.py)"
         required: true
-        default: "2.8.8"
+        default: "0.2.8"
         type: string
 
 jobs:
@@ -83,3 +83,35 @@ jobs:
           files: |
             instalbrain (${{ steps.version.outputs.version }}).exe
             SHA256SUMS.txt
+      - name: Remove superseded releases and version tags
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          KEEP_TAG: v${{ steps.version.outputs.version }}
+        run: |
+          $headers = @{
+            Authorization = "Bearer $env:GH_TOKEN"
+            Accept = "application/vnd.github+json"
+            "X-GitHub-Api-Version" = "2022-11-28"
+          }
+          $base = "https://api.github.com/repos/$env:REPOSITORY"
+
+          # Delete old releases only after the new installer and release exist.
+          $releases = Invoke-RestMethod -Uri "$base/releases?per_page=100" -Headers $headers
+          foreach ($release in $releases) {
+            if ($release.tag_name -ne $env:KEEP_TAG) {
+              Write-Host "Deleting old release $($release.tag_name)"
+              Invoke-RestMethod -Method Delete -Uri "$base/releases/$($release.id)" -Headers $headers
+            }
+          }
+
+          # Remove old semantic-version tags, but leave the newly published tag.
+          $tags = Invoke-RestMethod -Uri "$base/tags?per_page=100" -Headers $headers
+          foreach ($tag in $tags) {
+            if ($tag.name -ne $env:KEEP_TAG -and $tag.name -match '^v?[0-9]+[.][0-9]+[.][0-9]+$') {
+              $encodedTag = [uri]::EscapeDataString($tag.name)
+              Write-Host "Deleting old version tag $($tag.name)"
+              Invoke-RestMethod -Method Delete -Uri "$base/git/refs/tags/$encodedTag" -Headers $headers
+            }
+          }

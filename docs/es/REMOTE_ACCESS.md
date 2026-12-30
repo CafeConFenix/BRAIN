@@ -5,5 +5,4 @@ sigue adaptándose a pantallas pequeñas, pero el servidor solo acepta conexione
 desde el ordenador donde se ejecuta BRAIN. Más adelante se puede añadir una
 opción segura para conectarse desde fuera.
 
-El antiguo `CONFIGURAR_ACCESO.bat` ahora solo muestra este aviso; no instala ni
-configura Tailscale.
+No hay un lanzador ni un script independiente para el acceso remoto; la función sigue desactivada.

@@ -1,4 +1,3 @@
-import json
 import time
 from calendar import monthrange
 from datetime import datetime, timedelta
@@ -6,6 +5,7 @@ from datetime import datetime, timedelta
 from brain.base.module import ModuleBase
 from brain.core.config import Config
 from brain.core.database import Database
+from brain.core.data_manager import DataManager
 from brain.i18n import noop, t, vocab
 from brain.integrations.home_assistant import HomeAssistant, HomeAssistantError, read_config
 from brain.modules.inventory import normalize
@@ -51,24 +51,23 @@ class Energy(ModuleBase):
     def set_cheap_hours(self, since=None, until=None, price=None):
         """Cheap period (off-peak): for example 00:00 to 08:00 at 0.08 EUR/kWh. With empty since/until it is removed."""
 
-        data = self.data.read_module(self.name)
-        tariff = dict(data.get("tariff") or {})
+        with self.lock():
+            data = self.data.read_module(self.name)
+            tariff = dict(data.get("tariff") or {})
 
-        if since in (None, "") and until in (None, ""):
-            for key in ("offpeak_from", "offpeak_until", "offpeak_price"):
-                tariff.pop(key, None)
-        else:
-            tariff["offpeak_from"] = valid_hour(since, allow_24=True)
-            tariff["offpeak_until"] = valid_hour(until, allow_24=True)
-            number = float(str(price).replace(",", ".")) if price not in (None, "") else None
+            if since in (None, "") and until in (None, ""):
+                for key in ("offpeak_from", "offpeak_until", "offpeak_price"):
+                    tariff.pop(key, None)
+            else:
+                tariff["offpeak_from"] = valid_hour(since, allow_24=True)
+                tariff["offpeak_until"] = valid_hour(until, allow_24=True)
+                number = float(str(price).replace(",", ".")) if price not in (None, "") else None
+                if number is None or not 0 < number <= 5:
+                    raise ValueError(t("Give the price per kWh during those hours (for example 0.08)."))
+                tariff["offpeak_price"] = round(number, 4)
 
-            if number is None or not 0 < number <= 5:
-                raise ValueError(t("Give the price per kWh during those hours (for example 0.08)."))
-
-            tariff["offpeak_price"] = round(number, 4)
-
-        data["tariff"] = tariff
-        self.data.save_module(self.name, data)
+            data["tariff"] = tariff
+            self.data.save_module(self.name, data)
 
         return tariff
 
@@ -168,25 +167,24 @@ class Energy(ModuleBase):
     def configure_tariff(self, buy=None, sell=None):
         """Electricity price in euros per kWh: what you pay (buy) and what you are paid for surplus (sell)."""
 
-        data = self.data.read_module(self.name)
-        tariff = dict(data.get("tariff") or {})
+        with self.lock():
+            data = self.data.read_module(self.name)
+            tariff = dict(data.get("tariff") or {})
 
-        for key, value in (("buy", buy), ("sell", sell)):
-            if value in (None, ""):
-                continue
+            for key, value in (("buy", buy), ("sell", sell)):
+                if value in (None, ""):
+                    continue
 
-            number = float(str(value).replace(",", "."))
+                number = float(str(value).replace(",", "."))
+                if not 0 < number <= 5:
+                    raise ValueError(t("The {0} price must be greater than 0 and in euros per kWh (for example 0.15).", key))
+                tariff[key] = round(number, 4)
 
-            if not 0 < number <= 5:
-                raise ValueError(t("The {0} price must be greater than 0 and in euros per kWh (for example 0.15).", key))
+            if not tariff:
+                raise ValueError(t("Give at least the price you pay for electricity (euros per kWh)."))
 
-            tariff[key] = round(number, 4)
-
-        if not tariff:
-            raise ValueError(t("Give at least the price you pay for electricity (euros per kWh)."))
-
-        data["tariff"] = tariff
-        self.data.save_module(self.name, data)
+            data["tariff"] = tariff
+            self.data.save_module(self.name, data)
 
         return tariff
 
@@ -398,18 +396,12 @@ def _inverter_file():
 def read_energy_sensors():
     """Sensors chosen by the user ({} if none)."""
 
-    try:
-        data = json.loads(_inverter_file().read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-
+    data = DataManager().read_path(_inverter_file(), {})
     return data if isinstance(data, dict) else {}
 
 
 def save_energy_sensors(sensors):
-    file = _inverter_file()
-    file.parent.mkdir(parents=True, exist_ok=True)
-    file.write_text(json.dumps(sensors, indent=4, ensure_ascii=False), encoding="utf-8")
+    DataManager().save_path(_inverter_file(), sensors)
 
 
 def _to_watts(state):

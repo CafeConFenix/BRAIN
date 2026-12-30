@@ -2,17 +2,16 @@
 Configuration from the web itself: first-run wizard (Home Assistant and
 energy) and choosing which smart-home devices to show.
 
-It does the same thing CONFIGURE_SMART_HOME.bat and CONFIGURE_ENERGY.bat did,
-but with screens instead of questions in a console. The Home Assistant key
+It provides the Home Assistant and energy setup directly in the web interface. The Home Assistant key
 is never sent back to the web page.
 """
 
-import json
 import threading
 import time
 from pathlib import Path
 
 from brain.core.config import Config
+from brain.core.data_manager import DataManager
 from brain.i18n import t
 from brain.integrations.home_assistant import (
     HomeAssistant,
@@ -80,15 +79,12 @@ def _file() -> Path:
 
 
 def assistant_seen() -> bool:
-    try:
-        return bool(json.loads(_file().read_text(encoding="utf-8")).get("seen"))
-    except (OSError, ValueError, AttributeError):
-        return False
+    data = DataManager().read_path(_file(), {})
+    return bool(data.get("seen")) if isinstance(data, dict) else False
 
 
 def mark_assistant_seen(seen=True) -> None:
-    _file().parent.mkdir(parents=True, exist_ok=True)
-    _file().write_text(json.dumps({"seen": bool(seen)}), encoding="utf-8")
+    DataManager().save_path(_file(), {"seen": bool(seen)})
 
 
 def saved_sensors() -> dict:

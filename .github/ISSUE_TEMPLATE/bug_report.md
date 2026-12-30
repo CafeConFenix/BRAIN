@@ -14,6 +14,6 @@ labels: bug
 - BRAIN version:
 - Windows / Linux version:
 - Ollama model:
-- Installed with: installer / INSTALL.bat / from source
+- Installed with: PowerShell installer / graphical installer / from source
 
 **Logs** (Settings → Diagnostics, or `data/logs`)

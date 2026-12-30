@@ -6,9 +6,9 @@
 
 **A private, local-first AI assistant for your home — chat, pantry, shopping, solar energy and smart lights, running on your own PC. Works out of the box with its own bundled AI, or with Ollama if you already have it.**
 
-[![Version](https://img.shields.io/badge/version-2.8.8-5CC8C0?style=for-the-badge)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.2.8-5CC8C0?style=for-the-badge)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-MIT-F6BE55?style=for-the-badge)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-511%20passed%2C%2012%20skipped-2EA043?style=for-the-badge)](tests)
+[![Tests](https://github.com/CafeConFenix/BRAIN/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/CafeConFenix/BRAIN/actions/workflows/tests.yml)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-0F1722?style=for-the-badge)](#-one-click-install-on-windows)
 [![Python](https://img.shields.io/badge/python-3.9%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![Core dependencies](https://img.shields.io/badge/pip%20dependencies-0%20core%20%2F%203%20optional-success?style=for-the-badge)](#-requirements--modules)
@@ -49,7 +49,7 @@ BRAIN runs locally in your regular browser tab, with a Windows tray icon, native
 
 ### 🪶 Ultralight core — practically zero pip dependencies
 - Pure Python 3.9+ standard library: `http.server`, `sqlite3`, `threading`, `zipfile`. Nothing to `pip install` for the core.
-- The optional Windows tray/background host uses [`pywebview`](https://pywebview.flowrl.com/); the main interface itself always opens in your regular browser tab. `INSTALAR.bat` installs the optional package automatically.
+- The optional Windows tray/background host uses [`pywebview`](https://pywebview.flowrl.com/); the main interface itself always opens in your regular browser tab. The PowerShell installer prepares the optional package automatically.
 - Modular by design: drop a file in `brain/modules/` or `brain/tools/builtin/` and it is discovered automatically.
 - Data stays on your disk: SQLite for time series, plain JSON you can open in Notepad for everything else. Atomic writes, daily ZIP backups (last 5 kept), one-sentence restore.
 
@@ -116,31 +116,31 @@ Hardware: any PC that can run a 4B model works (8 GB RAM); a 12 GB+ NVIDIA GPU u
 
 No terminal, no `pip`, no config files.
 
-**Release status:** the [v2.7.1 release](https://github.com/CafeConFenix/BRAIN/releases) will appear after its GitHub Actions workflow passes the Windows test suite and builds the installer. If you prefer to install from source, download the repository ZIP, extract it and run `INSTALAR.bat`.
+**Release status:** BRAIN is being reset to version 0.2.8. The release installer will be published only after the Windows test workflow passes. To install from source, run PowerShell as your user and execute `powershell -ExecutionPolicy Bypass -File .\scripts\instalar.ps1`.
 
-1. **Download** the repo as ZIP and extract it (don't run from inside the ZIP).
-2. **Double-click `INSTALAR.bat`.** It installs Python, measures your PC, downloads the best AI model that fits and creates the **BRAIN** icon on your desktop and Start menu (with the logo), set to start with Windows. If you already have Ollama it is used as before; if not, nothing else needs installing — BRAIN downloads and uses its own bundled AI engine instead.
-3. **Double-click the BRAIN icon.** Done.
+1. Download the repository ZIP and extract it.
+2. Run the PowerShell installer above. It prepares Python, selects a suitable AI model and creates the BRAIN shortcuts.
 
-Prefer a wizard installer? Double-click **`CREAR_SETUP.bat`** once: it builds a single **`instalbrain (version).exe`** (with Inno Setup) you can copy to any PC. Python is bundled, there is no console window, it installs to `%LOCALAPPDATA%\BRAIN`, keeps your data on updates and registers an uninstaller under *Settings → Apps*.
+To build the graphical installer, run `instalador/crear_setup.ps1` in Windows PowerShell with Inno Setup installed.
 
-| File | What it does |
+Useful maintenance commands from the project folder:
+
+| Action | Command |
 | --- | --- |
-| `INSTALAR.bat` | One-time setup: Python, AI engine (Ollama if present, bundled otherwise), model, shortcuts, autostart |
-| `CREAR_SETUP.bat` | Builds a shareable `instalbrain (version).exe` wizard |
-| `INICIAR.bat` | Starts BRAIN and opens its interface in a browser tab (with tray icon) |
-| `INICIAR_NAVEGADOR.bat` | Opens the existing BRAIN tab, or starts browser-only mode |
-| `INICIAR_CONSOLA.bat` | Chat in a terminal window |
-| `CERRAR_BRAIN.bat` | Fully quits BRAIN (also: tray icon → *Quit*, or Settings → *Close BRAIN*) |
-| `MEJORAR_IA.bat` | Re-measures your PC and picks a better model |
-Home Assistant, Tuya/Smart Life and energy are configured from **Settings → Home and energy**; no separate `.bat` is needed.
-| `DIAGNOSTICO.bat` | Shows what is installed and what is failing |
+| Start desktop/tray mode | `python main.py --desktop` |
+| Start browser mode | `python main.py --web` |
+| Chat in terminal | `python main.py --console` |
+| Close BRAIN | `python main.py --close` |
+| Diagnose installation | `python main.py --diagnose` |
+| Re-evaluate the AI model | `python main.py --upgrade-model` |
+
+Home Assistant, Tuya/Smart Life and energy are configured from **Settings → Home and energy**.
 
 ---
 
 ## 🐧 Install on Linux / macOS
 
-BRAIN's core has zero pip dependencies, so it runs the same way on Linux and macOS as on Windows — just without the desktop window, tray icon and the one-click `.bat` installer, which are Windows-only conveniences.
+BRAIN's core has zero pip dependencies, so it runs the same way on Linux and macOS as on Windows — just without the desktop window, tray icon and the PowerShell installer, which are Windows-only conveniences.
 
 ### Option A — directly with Python
 
@@ -262,7 +262,7 @@ All optional, via environment variables:
 
 - BRAIN and its AI run locally, with no telemetry. If you connect Home Assistant, device status and commands go through it; model inference and other BRAIN data remain on your PC.
 - BRAIN never operates locks, garage doors or alarms, whatever the model says.
-- **Tested vs. unverified:** the latest CI run executed 523 tests: 511 passed and 12 were skipped. CI passed on Ubuntu and Windows. This automated coverage is not a substitute for a real Windows installer and desktop smoke test. The Windows-only shell pieces — tray icon, toast notifications, the hidden `pywebview` background host, the installer `.exe` build and Whisper on real audio — were written to documented behaviour but could not be exercised on a real Windows machine in CI. The main interface opens in the default browser tab. The new direct Tuya/Smart Life link (v2.8.0) likewise could not be exercised against a real Tuya account or device — see the v2.8.0 changelog entry's "Known limitations". Bug reports from Windows users are very welcome.
+- **Tested vs. unverified:** the previous CI run passed on Ubuntu and Windows before the 0.2.8 stabilization changes; the new branch must pass CI again. This automated coverage is not a substitute for a real Windows installer and desktop smoke test. The Windows-only shell pieces — tray icon, toast notifications, the hidden `pywebview` background host, the installer `.exe` build and Whisper on real audio — were written to documented behaviour but could not be exercised on a real Windows machine in CI. The main interface opens in the default browser tab. The new direct Tuya/Smart Life link likewise could not be exercised against a real Tuya account or device — which still requires testing against real hardware. Bug reports from Windows users are very welcome.
 
 ---
 

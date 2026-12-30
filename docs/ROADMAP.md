@@ -83,8 +83,8 @@
 
 # Windows
 
-- [x] One-click installer (`INSTALL.bat`)
-- [x] Launchers `START.bat`, `START_CONSOLE.bat`, `DIAGNOSE.bat`
+- [x] PowerShell installer (`scripts/instalar.ps1`)
+- [x] Python CLI launch modes (`--desktop`, `--console`, `--diagnose`)
 - [x] Local web interface
 - [ ] Automatic start with Windows
 - [ ] System-tray app

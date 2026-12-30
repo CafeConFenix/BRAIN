@@ -41,7 +41,7 @@ if (-not $iscc) {
         Start-Process -FilePath $inno -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER" -Wait
         $iscc = Find-Inno
     }
-    if (-not $iscc) { throw "Could not install Inno Setup. Install it from https://jrsoftware.org/isdl.php and run CREAR_SETUP.bat again." }
+    if (-not $iscc) { throw "Could not install Inno Setup. Install it from https://jrsoftware.org/isdl.php and rerun .\instalador\crear_setup.ps1 from PowerShell." }
 }
 Write-Host "Inno Setup: $iscc"
 

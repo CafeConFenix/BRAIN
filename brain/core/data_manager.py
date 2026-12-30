@@ -10,6 +10,13 @@ from brain.core.config import Config
 from brain.i18n import t
 
 
+# One lock per canonical data file, shared by every DataManager instance.
+_PATH_LOCKS = {}
+_PATH_VERSIONS = {}
+_PATH_LOCKS_GUARD = threading.Lock()
+_MIGRATION_LOCK = threading.RLock()
+
+
 def _retry(action, attempts=8, pause=0.05):
     """
     Retries a file operation if Windows locks it for a moment.
@@ -44,14 +51,10 @@ class DataManager:
     """
 
     def __init__(self):
-        migrate.run(self.base)
-
-        # Each module keeps its own DataManager (see ModuleBase), so one
-        # lock per instance is enough: it only needs to keep two requests
-        # touching the SAME module's file (e.g. two quick chat replies, or
-        # the web UI and the scheduler both writing at once) from reading
-        # the same old content and each saving over the other's change.
-        self._lock = threading.RLock()
+        # Migration and data locks must be shared: modules instantiate their
+        # own DataManager objects, often against the same physical JSON file.
+        with _MIGRATION_LOCK:
+            migrate.run(self.base)
 
         # Tiny read cache keyed by the file's own mtime: build_summary()/
         # build_state() re-read several modules' files on every poll (every
@@ -66,7 +69,28 @@ class DataManager:
     # Internal helpers
     # ------------------------------------------------------------------
 
+    def _path_key(self, path: Path) -> str:
+        return os.path.normcase(str(Path(path).resolve()))
+
+    def _path_lock(self, path: Path):
+        key = self._path_key(path)
+        with _PATH_LOCKS_GUARD:
+            return _PATH_LOCKS.setdefault(key, threading.RLock())
+
+    def _path_version(self, path: Path) -> int:
+        with _PATH_LOCKS_GUARD:
+            return _PATH_VERSIONS.get(self._path_key(path), 0)
+
+    def _bump_path_version(self, path: Path) -> None:
+        with _PATH_LOCKS_GUARD:
+            key = self._path_key(path)
+            _PATH_VERSIONS[key] = _PATH_VERSIONS.get(key, 0) + 1
+
     def _write(self, path: Path, data):
+        with self._path_lock(path):
+            self._write_unlocked(path, data)
+
+    def _write_unlocked(self, path: Path, data):
         path.parent.mkdir(parents=True, exist_ok=True)
 
         descriptor, tmp_dir = tempfile.mkstemp(
@@ -85,9 +109,10 @@ class DataManager:
                 )
 
             _retry(lambda: os.replace(tmp_dir, path))
-
-            # The write changed the file's mtime, so the next _read() must
-            # not reuse whatever was cached under the old one.
+            # NTFS and other filesystems may report the same mtime for rapid
+            # consecutive replacements. This shared generation invalidates
+            # every DataManager cache even when the timestamp does not change.
+            self._bump_path_version(path)
             self._cache.pop(path, None)
 
         except BaseException:
@@ -99,16 +124,21 @@ class DataManager:
             raise
 
     def _read(self, path: Path, default):
+        with self._path_lock(path):
+            return self._read_unlocked(path, default)
+
+    def _read_unlocked(self, path: Path, default):
         try:
-            stamp = path.stat().st_mtime_ns
-        except OSError:
+            stamp = _retry(lambda: path.stat().st_mtime_ns)
+        except FileNotFoundError:
             self._cache.pop(path, None)
             return default
 
+        version = self._path_version(path)
         cached = self._cache.get(path)
 
-        if cached is not None and cached[0] == stamp:
-            return json.loads(cached[1]) if cached[1] is not None else default
+        if cached is not None and cached[0] == stamp and cached[1] == version:
+            return json.loads(cached[2]) if cached[2] is not None else default
 
         try:
             def read_file():
@@ -118,13 +148,13 @@ class DataManager:
             content = _retry(read_file)
 
             if not content.strip():
-                self._cache[path] = (stamp, None)
+                self._cache[path] = (stamp, version, None)
                 return default
 
             data = json.loads(content)
             # Cache the raw JSON text, not the parsed object: callers are
             # free to mutate what we return without corrupting the cache.
-            self._cache[path] = (stamp, content)
+            self._cache[path] = (stamp, version, content)
 
             return data
 
@@ -133,11 +163,12 @@ class DataManager:
 
             try:
                 os.replace(path, backup)
-            except OSError:
-                pass
+            except OSError as error:
+                raise OSError(f"Could not preserve corrupt data file {path}") from error
 
             print(t("[BRAIN] The file {0} was damaged. A copy was saved as {1}.", path.name, backup.name))
 
+            self._bump_path_version(path)
             self._cache.pop(path, None)
 
             return default
@@ -145,6 +176,14 @@ class DataManager:
     # ------------------------------------------------------------------
     # Public API
     # ------------------------------------------------------------------
+
+    def read_path(self, path, default=None):
+        """Read JSON at an explicit internal data path using the shared lock/cache."""
+        return self._read(Path(path), default)
+
+    def save_path(self, path, data):
+        """Atomically write JSON at an explicit internal data path."""
+        self._write(Path(path), data)
 
     def save(self, category: str, file: str, data: dict):
         path = self.base / category / f"{file}.json"
@@ -160,9 +199,13 @@ class DataManager:
 
     def remove(self, category: str, file: str):
         path = self.base / category / f"{file}.json"
-
-        if path.exists():
-            path.unlink()
+        with self._path_lock(path):
+            try:
+                path.unlink()
+            except FileNotFoundError:
+                return
+            self._bump_path_version(path)
+            self._cache.pop(path, None)
 
     def read_module(self, module: str):
         path = self.base / module / f"{module}.json"
@@ -178,9 +221,9 @@ class DataManager:
         path = self.base / module / f"{module}.json"
         self._write(path, data)
 
-    def lock(self):
+    def lock(self, module=None):
         """
-        Guards a read-modify-write cycle on this module's file.
+        Guards a read-modify-write cycle on a module's file across all managers.
 
         Use it around any get_section(...)/save_section(...) pair that
         edits existing records (mark done, delete, change quantity...), so
@@ -193,7 +236,8 @@ class DataManager:
                 module.save_section("shopping", items)
         """
 
-        return self._lock
+        path = self.base / module / f"{module}.json" if module else self.base / ".brain-global-lock"
+        return self._path_lock(path)
 
     def add_record(
         self,
@@ -201,7 +245,7 @@ class DataManager:
         section: str,
         record: dict,
     ):
-        with self._lock:
+        with self.lock(module):
             data = self.read_module(module)
 
             data.setdefault(section, [])

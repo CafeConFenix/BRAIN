@@ -85,6 +85,7 @@ from urllib import error, parse, request as urlrequest
 
 from brain.core import logger
 from brain.core.config import Config
+from brain.core.data_manager import DataManager
 
 # Both locate() and locate_all() listen for UDP broadcasts on fixed ports
 # (6666, 6667, 7000). BRAIN's web server handles requests on several
@@ -212,10 +213,7 @@ def available():
 
 
 def _dir():
-    path = Path(Config.DATA) / "smart_home"
-    path.mkdir(parents=True, exist_ok=True)
-
-    return path
+    return Path(Config.DATA) / "smart_home"
 
 
 def _account_file():
@@ -227,7 +225,7 @@ def _devices_file():
 
 
 def _write_json(path, value):
-    path.write_text(json.dumps(value, indent=2), encoding="utf-8")
+    DataManager().save_path(path, value)
 
     try:
         os.chmod(path, 0o600)
@@ -238,10 +236,7 @@ def _write_json(path, value):
 def read_account():
     """The linked account's login/session info, or {} if not linked."""
 
-    try:
-        value = json.loads(_account_file().read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        value = {}
+    value = DataManager().read_path(_account_file(), {})
 
     return value if isinstance(value, dict) else {}
 
@@ -253,10 +248,7 @@ def save_account(account):
 def read_devices():
     """The linked account's devices (plugs/bulbs), as last fetched."""
 
-    try:
-        value = json.loads(_devices_file().read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        value = []
+    value = DataManager().read_path(_devices_file(), [])
 
     return value if isinstance(value, list) else []
 

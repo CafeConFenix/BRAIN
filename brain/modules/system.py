@@ -217,12 +217,11 @@ class System(ModuleBase):
     def configure_destination(self, path) -> dict:
         """Chooses (or, with an empty path, removes) the folder where a second automatic backup is kept."""
 
-        data = self.data.read_module(self.name)
-
         if not str(path or "").strip():
-            data.pop("extra_destination", None)
-            self.data.save_module(self.name, data)
-
+            with self.lock():
+                data = self.data.read_module(self.name)
+                data.pop("extra_destination", None)
+                self.data.save_module(self.name, data)
             return {"extra_destination": ""}
 
         folder = Path(str(path).strip().strip('"')).expanduser()
@@ -235,8 +234,10 @@ class System(ModuleBase):
         except OSError as error:
             raise BackupError(t("I can't save to that folder ({0}). Choose another one or check that the disk is connected.", error.strerror or error)) from None
 
-        data["extra_destination"] = str(folder)
-        self.data.save_module(self.name, data)
+        with self.lock():
+            data = self.data.read_module(self.name)
+            data["extra_destination"] = str(folder)
+            self.data.save_module(self.name, data)
 
         return {"extra_destination": str(folder)}
 

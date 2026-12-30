@@ -63,7 +63,7 @@ The token is saved to `data\smart_home\home_assistant.json`, only on your PC. Do
 | "I can't find a matching device" | Check the name in Home Assistant. BRAIN will tell you which devices it sees. |
 | BRAIN doesn't understand which room you mean | Assign the device to an Area in Home Assistant. |
 | New devices don't show up | BRAIN refreshes the list every minute; wait a bit or repeat the command. |
-| The AI says it did it but nothing happens | Can happen with very small models sometimes. Run `MEJORAR_IA.bat` to use a better one. |
+| The AI says it did it but nothing happens | Can happen with very small models sometimes. Open Settings → AI model or run `python main.py --upgrade-model` to choose a stronger model. |
 
 ## For those who know a bit more
 

@@ -1,5 +1,5 @@
 # BRAIN installer for Windows.
-# Runs by double-clicking INSTALL.bat (no need to open it by hand).
+# Run from PowerShell: .\scripts\instalar.ps1
 #
 # Does, in order:
 #   1. Checks Python (installs it if missing).
@@ -403,7 +403,7 @@ try {
     }
 
     if (-not $python) {
-        Fail "Could not install Python. Install it by hand from https://www.python.org/downloads/ (check the 'Add python.exe to PATH' box) and run INSTALAR.bat again."
+        Fail "Could not install Python. Install it by hand from https://www.python.org/downloads/ (check the 'Add python.exe to PATH' box) and rerun .\scripts\instalar.ps1."
         exit 1
     }
 
@@ -436,7 +436,7 @@ try {
     Heading "3/4  AI model"
 
     if ($ollama -and -not (Start-Ollama $ollama)) {
-        Fail "Ollama does not start. Restart the computer and run INSTALAR.bat again."
+        Fail "Ollama does not start. Restart the computer and rerun .\scripts\instalar.ps1."
         exit 1
     }
 
@@ -455,7 +455,7 @@ try {
             $modelCode = $LASTEXITCODE
         } elseif ($installed.Count -gt 0) {
             Good ("You already have models installed: " + ($installed -join ", "))
-            Write-Host "If you want BRAIN to pick a better model for your PC, use MEJORAR_IA.bat."
+            Write-Host "If you want BRAIN to pick a better model for your PC, use Settings - AI model or run python main.py --upgrade-model."
         } else {
             # BRAIN measures the RAM and graphics card, picks the best model that
             # fits this PC, downloads it through the same Ollama it will later use,
@@ -474,7 +474,7 @@ try {
     Pop-Location
 
     if ($modelCode -ne 0) {
-        Fail "Could not prepare the AI model. Check your internet connection and run INSTALAR.bat again. If it still fails, run DIAGNOSTICO.bat."
+        Fail "Could not prepare the AI model. Check your internet connection and rerun .\scripts\instalar.ps1. If it still fails, run python main.py --diagnose."
         exit 1
     }
 
@@ -532,7 +532,7 @@ try {
 
         Good "I've created the BRAIN icon on the desktop and in the Start menu, and BRAIN will start with Windows."
     } catch {
-        Warn "Could not create the shortcuts. You can open BRAIN with INICIAR.bat."
+        Warn "Could not create the shortcuts. You can open BRAIN with python main.py --desktop."
     }
 
     Write-Host ""
@@ -552,7 +552,7 @@ try {
         if ($launcher) {
             Start-Process -FilePath $launcher -ArgumentList ('"' + (Join-Path $project "main.py") + '" --desktop') -WorkingDirectory $project
         } else {
-            Start-Process -FilePath (Join-Path $project "INICIAR.bat") -WorkingDirectory $project
+            Start-Process -FilePath $python.Exe -ArgumentList (($prefix + @((Join-Path $project "main.py"), "--desktop")) -join " ") -WorkingDirectory $project
         }
     }
 

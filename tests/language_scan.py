@@ -45,7 +45,7 @@ ALLOWED = (
 )
 
 SKIP_FOLDERS = {".git", "__pycache__", "node_modules", ".github", "python", "dist", "build", "data", "venv"}
-SCANNED = {".py", ".md", ".bat", ".ps1", ".iss", ".html", ".js", ".txt", ".toml", ".yml", ".webmanifest"}
+SCANNED = {".py", ".md", ".ps1", ".iss", ".html", ".js", ".txt", ".toml", ".yml", ".webmanifest"}
 
 ACCENTS = re.compile("[áéíóúñ¿¡ÁÉÍÓÚÑ]")
 STOPWORDS = set(

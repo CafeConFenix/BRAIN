@@ -38,21 +38,22 @@ class Summary(ModuleBase):
         return {**DEFAULT_CONFIG, **{k: v for k, v in saved.items() if k in DEFAULT_CONFIG}}
 
     def configure(self, active=None, hour=None) -> dict:
-        config = self.config()
+        with self.lock():
+            config = self.config()
 
-        if active is not None:
-            config["active"] = bool(active)
+            if active is not None:
+                config["active"] = bool(active)
 
-        if hour not in (None, ""):
-            try:
-                _hour_to_minutes(hour)
-            except ValueError:
-                raise ValueError(t("The summary time must be HH:MM, for example 08:30.")) from None
+            if hour not in (None, ""):
+                try:
+                    _hour_to_minutes(hour)
+                except ValueError:
+                    raise ValueError(t("The summary time must be HH:MM, for example 08:30.")) from None
 
-            hours, minutes = str(hour).replace(".", ":").split(":")
-            config["hour"] = f"{int(hours):02d}:{int(minutes):02d}"
+                hours, minutes = str(hour).replace(".", ":").split(":")
+                config["hour"] = f"{int(hours):02d}:{int(minutes):02d}"
 
-        self.data.save_module(self.name, config)
+            self.data.save_module(self.name, config)
 
         return {"active": config["active"], "hour": config["hour"]}
 

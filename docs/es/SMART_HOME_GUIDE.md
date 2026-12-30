@@ -63,7 +63,7 @@ El token se guarda en `datos\domotica\home_assistant.json`, solo en tu PC. No lo
 | «No encuentro ningún aparato que encaje» | Revisa el nombre en Home Assistant. BRAIN te dirá qué aparatos ve. |
 | BRAIN no entiende de qué habitación hablas | Asigna el aparato a un Área en Home Assistant. |
 | Los aparatos nuevos no aparecen | BRAIN refresca la lista cada minuto; espera un poco o repite la orden. |
-| La IA dice que lo ha hecho pero no pasa nada | Con modelos muy pequeños pasa a veces. Ejecuta `MEJORAR_IA.bat` para usar uno mejor. |
+| La IA dice que lo ha hecho pero no pasa nada | Con modelos muy pequeños pasa a veces. Abre Ajustes → Modelo de IA o ejecuta `python main.py --upgrade-model` para elegir uno mejor. |
 
 ## Para quien sabe un poco más
 

@@ -417,8 +417,8 @@ def build_state(brain):
                 state["message"] = t("Starting the AI (Ollama)... the first time it may take up to a minute.")
         elif os.name == "nt":
             state["message"] = t(
-                "I cannot find Ollama on this computer. Run INSTALL.bat "
-                "(or install it from https://ollama.com/download)."
+                "I cannot find Ollama on this computer. Install it from "
+                "https://ollama.com/download."
             )
         else:
             state["message"] = t(
