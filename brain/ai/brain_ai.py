@@ -266,22 +266,42 @@ class BrainAI:
 
         action = str(order.get("action", "")).lower().strip()
 
-        return action in TOOL_ACTIONS
+        if action in TOOL_ACTIONS:
+            return True
+
+        # Some text-only models put the tool name directly in "action"
+        # and the product/device name in "name", instead of using the
+        # documented {"action":"tool","name":"...","arguments":{...}} shape.
+        return bool(self.tools and self.tools.get(action))
 
     def _calls_from_text(self, content):
         """Turns a JSON written as text into a list of calls."""
 
         order = self._extract_json(content)
 
-        if not self._is_tool_command(order):
+        if not isinstance(order, dict) or not self._is_tool_command(order):
             return []
 
+        action = str(order.get("action", "")).strip().lower()
         arguments = order.get("arguments", {})
 
         if not isinstance(arguments, dict):
             arguments = {}
 
-        return [{"function": {"name": order.get("name"), "arguments": arguments}}]
+        if action in TOOL_ACTIONS:
+            name = order.get("name")
+        else:
+            name = action
+            # Compatibility with models that put the product in "name".
+            tool = self.tools.get(name) if self.tools else None
+            parameter_names = {p["name"] for p in (tool or {}).get("parameters", [])}
+            if "product" in parameter_names and "product" not in arguments and order.get("name"):
+                arguments = {**arguments, "product": order["name"]}
+
+        if not isinstance(name, str) or not name.strip():
+            return []
+
+        return [{"function": {"name": name.strip(), "arguments": arguments}}]
 
     # ------------------------------------------------------------------
     # Execution
