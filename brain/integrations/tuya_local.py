@@ -690,9 +690,9 @@ def locate_all(devices):
         raise TuyaLocalError(str(error))
 
     return {
-        gateway_id: (result.get("ip"), result.get("version"))
+        gateway_id: (local_ip, result.get("version"))
         for gateway_id, result in found.items()
-        if gateway_id in ids and result.get("ip")
+        if gateway_id in ids and (local_ip := _local_ipv4(result.get("ip")))
     }
 
 
