@@ -13,6 +13,7 @@ import os
 from urllib import error, request
 
 from brain.core.config import Config
+from brain.core.data_manager import DataManager
 from brain.i18n import t
 
 # Usual addresses where Home Assistant lives on a home network.
@@ -59,10 +60,7 @@ def read_config():
     token = os.environ.get("BRAIN_HA_TOKEN", "").strip()
 
     if not (url and token):
-        try:
-            data = json.loads(_config_file().read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            data = {}
+        data = DataManager().read("smart_home", "home_assistant") or {}
 
         if isinstance(data, dict):
             url = url or str(data.get("url", "")).strip()
@@ -74,13 +72,12 @@ def read_config():
 def save_config(url, token):
     """Save the address and the access token of Home Assistant."""
 
-    file = _config_file()
-    file.parent.mkdir(parents=True, exist_ok=True)
-
-    file.write_text(
-        json.dumps({"url": normalize_url(url), "token": token.strip()}, indent=4),
-        encoding="utf-8",
+    DataManager().save(
+        "smart_home",
+        "home_assistant",
+        {"url": normalize_url(url), "token": token.strip()},
     )
+    file = _config_file()
 
     try:
         # On Unix-like systems, so that only the user can read it.
